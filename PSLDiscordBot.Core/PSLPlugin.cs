@@ -75,16 +75,15 @@ public class PSLPlugin : IPlugin<PSLPlugin>
 
 	#endregion
 
-	#region Arg Info
-
-	public ArgParseInfo ResetConfig => new(
-		"resetConfig",
-		"Reset configuration (only partially)",
-		(_) =>
+	public static ValueTask RegisterArguments(WebApplicationBuilder builder, CommandRegistrar registrar)
+	{
+		registrar.RegisterOptions<bool, PSLPlugin>(new("--resetConfig") { Description = "Reset configuration (only partially)" }, async (_, _, plugin, isSet) =>
 		{
-			this._logger.LogInformation(EventIdInitialize, "Resetting config... (partial)");
+			if (!isSet) return;
+
+			plugin._logger.LogInformation(EventIdInitialize, "Resetting config... (partial)");
 			Config @default = new();
-			this._configService.Update(c =>
+			plugin._configService.Update(c =>
 			{
 				c.HelpMDLocation = @default.HelpMDLocation;
 				c.HelpMDMultiLanguageLocation = @default.HelpMDMultiLanguageLocation;
@@ -105,38 +104,41 @@ public class PSLPlugin : IPlugin<PSLPlugin>
 
 				return c;
 			});
-		},
-		null);
-	public ArgParseInfo ResetConfigFull => new(
-		"resetConfigFull",
-		"Reset configuration completely.",
-		(_) =>
+		});
+		registrar.RegisterOptions<bool, PSLPlugin>(new("--resetConfigFull") { Description = "Reset configuration completely." }, async (_, _, plugin, isSet) =>
 		{
-			this._logger.LogInformation(EventIdInitialize, "Resetting config... (full)");
+			if (!isSet) return;
 
-			this._configService.Update(_ => new Config());
-		},
-		null);
-	public ArgParseInfo ResetLocalization => new(
-		"resetLocalization",
-		"Reset localization.",
-		(_) =>
+			plugin._logger.LogInformation(EventIdInitialize, "Resetting config... (full)");
+
+			plugin._configService.Update(_ => new Config());
+		});
+		registrar.RegisterOptions<bool, PSLPlugin>(new("--resetLocalization") { Description = "Reset localization." }, async (_, _, plugin, isSet) =>
 		{
-			this._logger.LogInformation(EventIdInitialize, "Resetting localization...");
-			LocalizationService service = this._services.GetRequiredService<LocalizationService>();
+			if (!isSet) return;
+
+			plugin._logger.LogInformation(EventIdInitialize, "Resetting localization...");
+			LocalizationService service = plugin._services.GetRequiredService<LocalizationService>();
 			service.Data = service.Generate();
 			service.Save();
-		},
-		null);
-	public ArgParseInfo AddNonExistentLocalizations => new(
-		"addNonExistentLocalizations",
-		"Add non-existent localizations into the service.",
-		(_) =>
+		});
+		registrar.RegisterOptions<bool, PSLPlugin>(new("--addNonExistentLocalizations") { Description = "Add non-existent localizations into the service." }, async (_, _, plugin, isSet) =>
 		{
-			/// does nothing here because it needs to be done manually, see <see cref="Setup(WebApplication)"/>.
-		},
-		null);
-	#endregion
+			if (!isSet) return;
+
+			plugin._logger.LogInformation(EventIdInitialize, "Adding non-existent localizations...");
+			IReadOnlyDictionary<string, LocalizedString> newer = plugin._localizationService.Generate().Strings;
+			foreach ((string key, LocalizedString value) in newer)
+			{
+				if (!plugin._localizationService.Data.Strings.ContainsKey(key))
+				{
+					plugin._localizationService.Data.Add(key, value.CloneDetached());
+				}
+			}
+			plugin._localizationService.Save();
+		});
+		return ValueTask.CompletedTask;
+	}
 
 	public static Task Load(WebApplicationBuilder hostBuilder)
 	{
@@ -224,28 +226,8 @@ public class PSLPlugin : IPlugin<PSLPlugin>
 
 		bugHandler.OnReportReceived += this.BugHandler_OnReportReceived;
 
-		//this._lifetimeService.AddArgReceiver(this.UpdateFiles);
-		this._lifetimeService.AddArgReceiver(this.ResetConfig);
-		this._lifetimeService.AddArgReceiver(this.ResetConfigFull);
-		this._lifetimeService.AddArgReceiver(this.ResetLocalization);
-		this._lifetimeService.AddArgReceiver(this.AddNonExistentLocalizations);
-
 		this._discordClientService.SocketClient.Ready += this.Client_Ready;
 		this._discordClientService.SocketClient.Log += this.Log;
-
-		if (this._lifetimeService.ProgramArguments.Contains("--addNonExistentLocalizations"))
-		{
-			this._logger.LogInformation(EventIdInitialize, "Adding non-existent localizations...");
-			IReadOnlyDictionary<string, LocalizedString> newer = this._localizationService.Generate().Strings;
-			foreach ((string key, LocalizedString value) in newer)
-			{
-				if (!this._localizationService.Data.Strings.ContainsKey(key))
-				{
-					this._localizationService.Data.Add(key, value.CloneDetached());
-				}
-			}
-			this._localizationService.Save();
-		}
 
 #if DEBUG
 		// adds test account to the database to make testing more convenient (no need to run /tos, /account register token etc)

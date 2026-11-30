@@ -1,5 +1,4 @@
-﻿
-namespace PSLDiscordBot.Framework;
+﻿namespace PSLDiscordBot.Framework;
 
 public interface IPlugin
 {
@@ -14,6 +13,9 @@ public interface IPlugin<TSelf> : IPlugin where TSelf : IPlugin<TSelf>
 	/// lower for higher priority
 	/// </summary>
 	static abstract int Priority { get; }
+
+	static virtual ValueTask RegisterArguments(WebApplicationBuilder builder, CommandRegistrar registrar)
+		=> ValueTask.CompletedTask;
 
 	/// <summary>
 	/// Runs before the host is built, so it can only register services.

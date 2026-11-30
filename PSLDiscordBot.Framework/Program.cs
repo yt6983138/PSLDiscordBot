@@ -1,5 +1,8 @@
 ﻿using Microsoft.Extensions.DependencyInjection.Extensions;
 using PSLDiscordBot.Framework.BuiltInServices;
+using System.CommandLine;
+using System.CommandLine.Parsing;
+using System.Diagnostics;
 
 namespace PSLDiscordBot.Framework;
 
@@ -14,23 +17,23 @@ public class Program
 
 	// startup/shutdown order: see "The Plugin System" in Documentation/Developing.md
 
-	public static Task Main(string[] args) => new Program(args).MainAsync();
+	public static Task<int> Main(string[] args) => new Program(args).MainAsync();
 
 	public Program(string[] args)
 	{
 		this._args = args;
 		this._builder = WebApplication.CreateBuilder(args);
 
-		this._lifetimeService = new LifetimeService(args);
+		this._lifetimeService = new();
 		this._commandResolveService = new(this._lifetimeService, this._builder);
 		this._pluginResolveService = new();
 	}
 
-	private async Task MainAsync()
+	private async Task<int> MainAsync()
 	{
 		try
 		{
-			await this.RunAsync();
+			return await this.RunAsync();
 		}
 		finally
 		{
@@ -38,7 +41,7 @@ public class Program
 			this._lifetimeService.SignalExitCompleted();
 		}
 	}
-	private async Task RunAsync()
+	private async Task<int> RunAsync()
 	{
 		this._builder.Services.AddSingleton<ILifetimeService>(this._lifetimeService)
 			.AddSingleton<IPluginResolveService>(this._pluginResolveService)
@@ -46,8 +49,38 @@ public class Program
 			.AddMvc();
 
 		this._pluginResolveService.LoadAllPlugins();
-		await this._pluginResolveService.LoadAll(this._builder);
 
+		string[] aspNetBuiltInCommands = ["--urls", "--environment", "--contentRoot", "--webRoot", "--applicationName", "--shutdownTimeoutSeconds"];
+		Option<bool> debugOption = new("--requireDebugger") { Description = "Wait for debugger before going next" };
+		RootCommand rootCommand = [with("PSLDiscordBot.Framework"),
+			.. aspNetBuiltInCommands.Select(x => new Option<string?>(x) { Description = $"ASP.NET Core built-in command" }),
+			debugOption
+		];
+		CommandRegistrar registrar = new(rootCommand);
+
+		await this._pluginResolveService.RegisterArgumentAll(this._builder, registrar);
+
+		ParseResult parseResult = rootCommand.Parse(this._args);
+
+		if (parseResult.GetValue(debugOption))
+		{
+			Console.WriteLine("Framework: Waiting for debugger to attach...");
+			while (!Debugger.IsAttached)
+				await Task.Delay(100);
+			Console.WriteLine("Framework: Debugger attached.");
+		}
+
+		if (parseResult.Errors.Count > 0 || parseResult.Action?.ClearsParseErrors == true)
+		{
+			// early return if there are parse errors, or if the action clears parse errors (e.g. --help, --version stuff)
+			return parseResult.Invoke();
+		}
+		// we have no errors there :D do an invoke for early hooks (e.g. custom do thing then exit commands)
+		int earlyHookExitCode = await parseResult.InvokeAsync();
+		if (earlyHookExitCode != 0)
+			return earlyHookExitCode;
+
+		await this._pluginResolveService.LoadAll(this._builder);
 		this._commandResolveService.LoadEverything();
 
 		MvcConfigurationService mvcService = new();
@@ -69,90 +102,40 @@ public class Program
 		this._commandResolveService.Attach(app.Services);
 
 		await this._pluginResolveService.SetupAll(app);
+		mvcService.ApplyMiddleware(app);
+
+		foreach ((PluginDescriptor descriptor, IPlugin plugin) in this._pluginResolveService.PluginInstances)
+		{
+			Type type = plugin.GetType();
+			foreach ((Option? option, Delegate? @delegate) in registrar.Callbacks)
+			{
+				Type delegateType = @delegate.GetType();
+				if (delegateType.GetGenericTypeDefinition() != typeof(CommandOptionCallback<,>)
+					|| delegateType.GenericTypeArguments.Length != 2
+					|| delegateType.GenericTypeArguments[1] != type) // TPlugin
+				{
+					continue;
+				}
+
+				OptionResult? parsedOption = parseResult.GetResult(option);
+				/// note: the signature is linked to <see cref="CommandOptionCallback{TOption, TPlugin}"/>
+				await (ValueTask)@delegate.DynamicInvoke(parsedOption?.GetValueOrDefault<object?>(), parseResult, plugin, parsedOption?.Implicit != true)!;
+			}
+		}
+
+		this._commandResolveService.SetupEverything();
+
 		(bool success, Exception? ex) = await app.Services.GetRequiredService<IDiscordClientService>().TryStartBotAsync();
 		if (!success)
 		{
 			Console.WriteLine("Framework: Failed to start bot client. Will now unload and exit.");
 			Console.WriteLine($"Exception: {ex}");
 			await this._pluginResolveService.UnloadAll(app, false);
-			return;
+			return 1;
 		}
-		mvcService.ApplyMiddleware(app);
-
-		string[] args = this._args;
-		#region Argument parsing
-		if (args.Contains("--help"))
-		{
-			ShowHelp();
-			return;
-		}
-		List<ArgParseInfo> invokeList = [];
-		for (int i = 0; i < args.Length; i++)
-		{
-			if (args[i].StartsWith("--") && args[i].Length > 2)
-			{
-				ArgParseInfo? info = this._lifetimeService.ArgParseInfos.FirstOrDefault(x => x.Name == args[i][2..]);
-				if (info is null)
-				{
-					Console.WriteLine($"No option associated with argument '{args[i]}'.");
-					ShowHelp();
-					return;
-				}
-				if (i < args.Length - 1 && !args[i + 1].StartsWith('-'))
-				{
-					info.InvokeArg = args[++i];
-					invokeList.Add(info);
-					continue;
-				}
-				invokeList.Add(info);
-				continue;
-			}
-			if (args[i].StartsWith('-') && args[i].Length == 2)
-			{
-				ArgParseInfo? info = this._lifetimeService.ArgParseInfos.FirstOrDefault(x => x.Shortcut == args[i][1]);
-				if (info is null)
-				{
-					Console.WriteLine($"No option associated with shortcut '{args[i]}'.");
-					ShowHelp();
-					return;
-				}
-				if (i < args.Length - 1 && !args[i + 1].StartsWith('-'))
-				{
-					info.InvokeArg = args[++i];
-					invokeList.Add(info);
-					continue;
-				}
-				invokeList.Add(info);
-				continue;
-			}
-			Console.WriteLine($"Invalid option '{args[i]}'.");
-			ShowHelp();
-			return;
-		}
-		foreach (ArgParseInfo info in this._lifetimeService.ArgParseInfos)
-		{
-			bool debug =
-#if DEBUG
-				true;
-#else
-				false;
-#endif
-			if (invokeList.Contains(info) || (info.ForceExecuteInDebug && debug))
-				info.IfArgPresent?.Invoke(info.InvokeArg);
-			else
-				info.IfArgNotPresent?.Invoke("");
-		}
-		void ShowHelp()
-		{
-			Console.WriteLine("--help: Show this help.");
-			foreach (ArgParseInfo info in this._lifetimeService.ArgParseInfos)
-				Console.WriteLine($"--{info.Name}{(info.Shortcut == ' ' ? "" : $", {info.Shortcut}")}: {info.Description}");
-		}
-		#endregion
-
-		this._commandResolveService.SetupEverything();
 
 		ILogger<Program> logger = app.Services.GetRequiredService<ILogger<Program>>();
+
 		await this._lifetimeService.RaiseAfterMainInitializeAsync(logger);
 
 		await app.RunAsync().ContinueWith(_ => { });
@@ -160,5 +143,6 @@ public class Program
 		await this._lifetimeService.RaiseBeforeMainExitingAsync(logger);
 
 		await this._pluginResolveService.UnloadAll(app, true);
+		return 0;
 	}
 }

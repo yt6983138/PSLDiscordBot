@@ -5,6 +5,19 @@ using System.Reflection;
 
 namespace PSLDiscordBot.Framework.BuiltInServices;
 
+internal sealed record PluginDescriptor(
+	string Name,
+	string Description,
+	string Author,
+	int Priority,
+	Assembly Assembly,
+	Func<WebApplicationBuilder, CommandRegistrar, ValueTask> RegisterArguments,
+	Func<WebApplicationBuilder, Task> Load,
+	Func<WebApplication, Task<IPlugin>> Setup)
+{
+	public string InformationalVersion { get; } =
+		Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "unknown";
+}
 /// <summary>
 /// Discovers and drives plugins. <see cref="LoadAllPlugins"/> loads the dlls under <see cref="PluginFolderLocation"/>
 /// (the root first, then its immediate subfolders only; files and folders prefixed with <c>__</c> are ignored; both are
@@ -17,8 +30,8 @@ internal class PluginResolveService : IPluginResolveService
 {
 	public string PluginFolderLocation { get; } = "./Plugins/"; // so things can mock this
 
-	private readonly List<PluginDescriptor> _plugins = [];
-	private readonly List<(PluginDescriptor Descriptor, IPlugin Plugin)> _instances = [];
+	internal List<PluginDescriptor> PluginDescriptors { get; } = [];
+	internal List<(PluginDescriptor Descriptor, IPlugin Plugin)> PluginInstances { get; } = [];
 
 	public void LoadAllPlugins()
 	{
@@ -61,35 +74,42 @@ internal class PluginResolveService : IPluginResolveService
 			.Where(IsPluginType)
 			.Select(Describe);
 
-		this._plugins.Clear();
-		this._plugins.AddRange(pluginsFromRoot);
-		this._plugins.AddRange(pluginsFromSubFolders);
-		this._plugins.Sort((x, y) => x.Priority.CompareTo(y.Priority));
+		this.PluginDescriptors.Clear();
+		this.PluginDescriptors.AddRange(pluginsFromRoot);
+		this.PluginDescriptors.AddRange(pluginsFromSubFolders);
+		this.PluginDescriptors.Sort((x, y) => x.Priority.CompareTo(y.Priority));
 	}
 	public async Task LoadAll(WebApplicationBuilder builder)
 	{
-		if (this._plugins.Count == 0)
+		if (this.PluginDescriptors.Count == 0)
 		{
 			Utils.WriteLineWithColor(
 				"Framework: No plugins loaded (no plugins installed?), Ctrl-C to exit.",
 				ConsoleColor.Yellow);
 		}
-		foreach (PluginDescriptor item in this._plugins)
+		foreach (PluginDescriptor item in this.PluginDescriptors)
 		{
 			await item.Load(builder);
 			Console.WriteLine($"Framework: Loaded {item.Name}, Ver. {item.InformationalVersion} by {item.Author}");
 		}
 		Console.WriteLine();
 	}
+	public async Task RegisterArgumentAll(WebApplicationBuilder builder, CommandRegistrar registrar)
+	{
+		foreach (PluginDescriptor item in this.PluginDescriptors)
+		{
+			await item.RegisterArguments(builder, registrar);
+		}
+	}
 	public async Task SetupAll(WebApplication host)
 	{
-		foreach (PluginDescriptor item in this._plugins)
-			this._instances.Add((item, await item.Setup(host)));
+		foreach (PluginDescriptor item in this.PluginDescriptors)
+			this.PluginInstances.Add((item, await item.Setup(host)));
 	}
 	public async Task UnloadAll(WebApplication host, bool isSafeUnload)
 	{
 		Console.WriteLine();
-		foreach ((PluginDescriptor item, IPlugin plugin) in this._instances)
+		foreach ((PluginDescriptor item, IPlugin plugin) in this.PluginInstances)
 		{
 			try
 			{
@@ -120,19 +140,7 @@ internal class PluginResolveService : IPluginResolveService
 			T.Author,
 			T.Priority,
 			typeof(T).Assembly,
+			T.RegisterArguments,
 			T.Load,
 			async host => await T.Setup(host));
-
-	private sealed record PluginDescriptor(
-		string Name,
-		string Description,
-		string Author,
-		int Priority,
-		Assembly Assembly,
-		Func<WebApplicationBuilder, Task> Load,
-		Func<WebApplication, Task<IPlugin>> Setup)
-	{
-		public string InformationalVersion { get; } =
-			Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "unknown";
-	}
 }

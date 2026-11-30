@@ -38,16 +38,14 @@ internal sealed partial class LifetimeService : ILifetimeService
 	/// this acts like a concurrent hash set, the value is currently not used
 	/// </summary>
 	private ConcurrentDictionary<Task, object?> RunningTasks { get; } = [];
-	internal List<ArgParseInfo> ArgParseInfos { get; } = [];
+
 	/// <summary>
 	/// Number of tasks currently registered as running.
 	/// </summary>
 	public int RunningTaskCount => this.RunningTasks.Count;
-	public string[] ProgramArguments { get; }
 
-	public LifetimeService(string[] args)
+	public LifetimeService()
 	{
-		this.ProgramArguments = args;
 	}
 
 	/// <summary>
@@ -65,13 +63,6 @@ internal sealed partial class LifetimeService : ILifetimeService
 	internal void SignalExitCompleted() => this._exitCompleted.Set();
 	internal void WaitForExitCompleted() => this._exitCompleted.Wait();
 
-	/// <summary>
-	/// Must be called before argument parsing, that is, during plugin setup.
-	/// </summary>
-	public void AddArgReceiver(ArgParseInfo info)
-	{
-		this.ArgParseInfos.Add(info);
-	}
 	/// <summary>
 	/// Registers <paramref name="task"/> as running until it ends and <paramref name="onError"/> (if it faulted) has completed.
 	/// The returned task is the registered entry; it never faults, a throwing <paramref name="onError"/> is logged at Error (to stderr before the host is built).

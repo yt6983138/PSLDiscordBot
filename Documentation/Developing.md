@@ -34,17 +34,20 @@ The project is laid like this:
 The Framework references the Analyzer project both as an analyzer and as a normal runtime reference that flows to plugins, so the Analyzer and Roslyn ship with the bot; only projects that reference it as an analyzer (Framework, Core) run its generators. It does not depend on Core or concrete plugins at compile time; it discovers plugins at runtime by scanning `./Plugins/` for DLLs. Other generated interfaces use Antelcat.AutoGen.
 
 ## The Plugin System
-Every plugin implements `IPlugin<TSelf>` (which extends `IPlugin`). It declares static `Name`, `Description`, `Author`, and `Priority`, plus static `Load` and `Setup`. The normal startup/shutdown sequence is:
-1. `TSelf.Load(WebApplicationBuilder)`: Register services into the DI container, including `Configure<DiscordClientServiceConfig>` for the bot token and gateway intents. No plugin instance exists yet; register MVC assemblies with `AddAssemblyToMvc<TSelf>()`.
-2. `builder.Build()`: Framework builds the `WebApplication`.
-3. `TSelf.Setup(WebApplication)`: Resolve services, hook events, register argument receivers, and return the plugin instance.
-4. Framework starts the Discord clients and applies the shared MVC middleware.
-5. Plugin arguments are parsed and handled.
-6. `CommandResolveService.SetupEverything()`: Hook command dispatch and command-upload handling.
-7. `ILifetimeService.AfterMainInitialize`: Raised (and awaited) immediately before `App.RunAsync`; Discord clients have already been started.
-8. `App.RunAsync()`: Run the web host until shutdown.
-9. `ILifetimeService.BeforeMainExiting`: Pre-unload hook on normal host exit.
-10. `IPlugin.Unload(WebApplication, bool isSafeUnload)`: Plugin cleanup; a throwing plugin is logged and later plugins still unload.
+Every plugin implements `IPlugin<TSelf>` (which extends `IPlugin`). It declares static `Name`, `Description`, `Author`, and `Priority`, static `Load` and `Setup`, and optional static virtual `RegisterArguments(WebApplicationBuilder, CommandRegistrar)`. The normal startup/shutdown sequence is:
+1. `TSelf.RegisterArguments(WebApplicationBuilder, CommandRegistrar)`: Optional (`static virtual`, defaults to no-op). Register `System.CommandLine` options/callbacks via `CommandRegistrar.RegisterOptions<TOption, TPlugin>` or add subcommands on `CommandRegistrar.RootCommand`.
+2. Argument parsing & early hooks: Framework parses `args` with `System.CommandLine`. Parse errors, `--help` / `--version`, or a non-zero exit code from `ParseResult.InvokeAsync()` exit before `Load`, `Build`, or `SAFE_LOCK`.
+3. `TSelf.Load(WebApplicationBuilder)`: Register services into the DI container, including `Configure<DiscordClientServiceConfig>` for the bot token and gateway intents. No plugin instance exists yet; register MVC assemblies with `AddAssemblyToMvc<TSelf>()`.
+4. `builder.Build()`: Framework builds the `WebApplication`.
+5. `TSelf.Setup(WebApplication)`: Resolve services, hook events, and return the plugin instance.
+6. Framework applies the shared MVC middleware.
+7. Registered `CommandRegistrar` option callbacks run for each plugin instance (receiving the parsed value, `ParseResult`, plugin instance, and `isSet` flag).
+8. Framework starts the Discord clients.
+9. `CommandResolveService.SetupEverything()`: Hook command dispatch and command-upload handling.
+10. `ILifetimeService.AfterMainInitialize`: Raised (and awaited) immediately before `App.RunAsync`; Discord clients have already been started.
+11. `App.RunAsync()`: Run the web host until shutdown.
+12. `ILifetimeService.BeforeMainExiting`: Pre-unload hook on normal host exit.
+13. `IPlugin.Unload(WebApplication, bool isSafeUnload)`: Plugin cleanup; a throwing plugin is logged and later plugins still unload.
 
 Lifetime events are async events (`[GenerateAsyncEvent]`, `AsyncEventHandler<T>`, namespace `PSLDiscordBot.Analyzer.AsyncEventHelper`) whose handlers run sequentially. `ILifetimeService.Track` registers running work for the shutdown drain, and `SignalHostLifetime` turns SIGINT/SIGTERM into the `ShutdownRequested` event.
 
