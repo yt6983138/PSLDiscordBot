@@ -36,7 +36,7 @@ public class ChromiumPoolService
 	public IBrowser ActiveBrowser { get; private set; } = null!;
 	public IBrowserContext ActiveContext { get; private set; } = null!;
 
-	private readonly ScopedSemaphoreSlim _restartLock = new(1, 1);
+	private readonly AsyncReaderWriterLock _restartLock = new();
 	private readonly ILogger<ChromiumPoolService> _logger;
 	private readonly ILoggerFactory _loggerFactory;
 	private readonly IOptions<Config> _config;
@@ -89,6 +89,11 @@ public class ChromiumPoolService
 
 	public async Task AddPagesToPoolAsync(int count)
 	{
+		using IDisposable _ = await this._restartLock.WriterLockAsync();
+		await this.AddPagesToPoolCore(count);
+	}
+	private async Task AddPagesToPoolCore(int count)
+	{
 		await Parallel.ForAsync(0, count, async (_, _2) =>
 		{
 			ConcurrentStack<TabUsageBlock> stack = this._tabStack; // force compiler to capture stack
@@ -139,20 +144,17 @@ public class ChromiumPoolService
 
 	public async Task<TabUsageBlock> GetFreePageAsync()
 	{
-		using ScopedSemaphoreSlim.Scope _ = await this._restartLock.EnterScopeAsync();
-		return await GetCore();
-
-		async ValueTask<TabUsageBlock> GetCore()
+		using (IDisposable _ = await this._restartLock.ReaderLockAsync())
 		{
 			if (this._tabStack.TryPop(out TabUsageBlock? tab))
 				return tab;
-
-			await this.AddPagesToPoolAsync(1);
-			return await GetCore();
 		}
+
+		await this.AddPagesToPoolAsync(1);
+		return await this.GetFreePageAsync();
 	}
 
-	public async Task SetupAsync()
+	private async Task SetupAsync()
 	{
 		this.ActiveBrowser = await Puppeteer.LaunchAsync(this.LaunchOption,
 #if DEBUG
@@ -163,11 +165,11 @@ public class ChromiumPoolService
 			);
 		this.ActiveContext = await this.ActiveBrowser.CreateBrowserContextAsync();
 		this._tabStack = new();
-		await this.AddPagesToPoolAsync(this._config.Value.DefaultChromiumTabCacheCount);
+		await this.AddPagesToPoolCore(this._config.Value.DefaultChromiumTabCacheCount);
 	}
 	public async Task RestartChromiumAsync(TimeSpan delay)
 	{
-		using ScopedSemaphoreSlim.Scope _ = await this._restartLock.EnterScopeAsync();
+		using IDisposable _ = await this._restartLock.WriterLockAsync();
 
 		await Try(this.ActiveContext.DisposeAsync);
 		await Try(this.ActiveBrowser.DisposeAsync);
