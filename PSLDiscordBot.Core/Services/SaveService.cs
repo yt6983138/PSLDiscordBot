@@ -377,15 +377,6 @@ public partial class SaveService
 	private async Task<T?> HandleAsync<T>(IDiscordInteraction interaction, bool autoThrow, Func<Task<T>> operation)
 		where T : class
 	{
-		LocalizedString onOutOfRange = this._localization[PSLCommonKey.SaveHandlerOnOutOfRange];
-		LocalizedString onOtherException = this._localization[PSLCommonKey.SaveHandlerOnOtherException];
-		LocalizedString onNoSaves = this._localization[PSLCommonKey.SaveHandlerOnNoSaves];
-		LocalizedString onWrongAccountMode = this._localization[PSLCommonKey.SaveHandlerOnWrongAccountMode];
-		LocalizedString onLocalSaveMissing = this._localization[PSLCommonKey.SaveHandlerOnLocalSaveMissing];
-		LocalizedString onPhiLibUriException = this._localization[PSLCommonKey.SaveHandlerOnPhiLibUriException];
-		LocalizedString onPhiLibJsonException = this._localization[PSLCommonKey.SaveHandlerOnPhiLibJsonException];
-		LocalizedString onHttpClientTimeout = this._localization[PSLCommonKey.SaveHandlerOnHttpClientTimeout];
-
 		try
 		{
 			return await operation();
@@ -394,39 +385,48 @@ public partial class SaveService
 		{
 			LocalizedString message = ex.Reason switch
 			{
-				SaveSourceUnavailableReason.WrongAccountMode => onWrongAccountMode,
-				SaveSourceUnavailableReason.LocalSaveMissing => onLocalSaveMissing,
-				_ => onNoSaves,
+				SaveSourceUnavailableReason.WrongAccountMode => OnWrongAccountMode(),
+				SaveSourceUnavailableReason.LocalSaveMissing => OnLocalSaveMissing(),
+				_ => OnNoSaves(),
 			};
 			await interaction.QuickReply(message);
 		}
 		catch (MaxValueArgumentOutOfRangeException ex) when (ex.ActualValue is int && ex.MaxValue is int)
 		{
-			await interaction.QuickReply(onOutOfRange, ex.MaxValue, ex.ActualValue);
+			await interaction.QuickReply(OnOutOfRange(), ex.MaxValue, ex.ActualValue);
 		}
 		catch (TaskCanceledException ex)
 		{
-			await interaction.QuickReply(onHttpClientTimeout, ex.Message);
+			await interaction.QuickReply(OnHttpClientTimeout(), ex.Message);
 		}
 		catch (TimeoutException ex)
 		{
-			await interaction.QuickReply(onHttpClientTimeout, ex.Message);
+			await interaction.QuickReply(OnHttpClientTimeout(), ex.Message);
 		}
 		catch (InvalidOperationException ex) when (ex.Message.Contains("invalid request URI was provided"))
 		{
-			await interaction.QuickReply(onPhiLibUriException, ex.Message);
+			await interaction.QuickReply(OnPhiLibUriException(), ex.Message);
 		}
 		catch (JsonException ex)
 		{
-			await interaction.QuickReply(onPhiLibJsonException, ex.Message);
+			await interaction.QuickReply(OnPhiLibJsonException(), ex.Message);
 		}
 		catch (Exception ex)
 		{
-			await interaction.QuickReply(onOtherException, ex.Message);
+			await interaction.QuickReply(OnOtherException(), ex.Message);
 			if (autoThrow)
 				throw;
 		}
 		return null;
+
+		LocalizedString OnOutOfRange() => this._localization[PSLCommonKey.SaveHandlerOnOutOfRange];
+		LocalizedString OnOtherException() => this._localization[PSLCommonKey.SaveHandlerOnOtherException];
+		LocalizedString OnNoSaves() => this._localization[PSLCommonKey.SaveHandlerOnNoSaves];
+		LocalizedString OnWrongAccountMode() => this._localization[PSLCommonKey.SaveHandlerOnWrongAccountMode];
+		LocalizedString OnLocalSaveMissing() => this._localization[PSLCommonKey.SaveHandlerOnLocalSaveMissing];
+		LocalizedString OnPhiLibUriException() => this._localization[PSLCommonKey.SaveHandlerOnPhiLibUriException];
+		LocalizedString OnPhiLibJsonException() => this._localization[PSLCommonKey.SaveHandlerOnPhiLibJsonException];
+		LocalizedString OnHttpClientTimeout() => this._localization[PSLCommonKey.SaveHandlerOnHttpClientTimeout];
 	}
 
 	private Task RaiseSaveContextFetched(ISave save, ISaveContext context, int index, ulong userId, IDiscordInteraction interaction)
