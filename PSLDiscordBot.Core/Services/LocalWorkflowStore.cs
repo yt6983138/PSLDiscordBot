@@ -2,7 +2,7 @@ namespace PSLDiscordBot.Core.Services;
 
 /// <summary>
 /// Process-local pending workflow entries, each owned by one Discord user. Payloads hold submitted values or selection
-/// references only; they must not retain saves, requesters, or tokens. <see cref="TryTake"/> removes the entry atomically
+/// references only; they must not retain saves, requesters, or tokens. <see cref="TryTakeAsync"/> removes the entry atomically
 /// and only for its owner, and expired entries are purged on every access.
 /// </summary>
 public sealed class LocalWorkflowStore<TPayload> where TPayload : class
@@ -17,10 +17,9 @@ public sealed class LocalWorkflowStore<TPayload> where TPayload : class
 	/// <summary>
 	/// Stores a payload for <paramref name="ownerUserId"/> and returns its identifier.
 	/// </summary>
-	public Guid Add(ulong ownerUserId, TPayload payload)
+	public async Task<Guid> AddAsync(ulong ownerUserId, TPayload payload)
 	{
-		// maybe we should async here?
-		using ScopedSemaphoreSlim.Scope _ = this._lock.EnterScope();
+		using ScopedSemaphoreSlim.Scope _ = await this._lock.EnterScopeAsync();
 		this.RemoveExpired();
 		Guid id = Guid.NewGuid();
 		this._entries.Add(id, new(ownerUserId, DateTime.UtcNow + LifeTime, payload));
@@ -31,9 +30,9 @@ public sealed class LocalWorkflowStore<TPayload> where TPayload : class
 	/// Removes and returns the payload when it exists, has not expired, and belongs to <paramref name="ownerUserId"/>.
 	/// Returns null otherwise, leaving another user's entry untouched.
 	/// </summary>
-	public TPayload? TryTake(ulong ownerUserId, Guid id)
+	public async Task<TPayload?> TryTakeAsync(ulong ownerUserId, Guid id)
 	{
-		using ScopedSemaphoreSlim.Scope _ = this._lock.EnterScope();
+		using ScopedSemaphoreSlim.Scope _ = await this._lock.EnterScopeAsync();
 		this.RemoveExpired();
 		if (!this._entries.TryGetValue(id, out Entry entry) || entry.OwnerUserId != ownerUserId)
 			return null;

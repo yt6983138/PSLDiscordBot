@@ -240,7 +240,7 @@ public partial class LocalCommand
 			return;
 		}
 
-		Guid importId = this._importStore.Add(localData.UserId, prepared);
+		Guid importId = await this._importStore.AddAsync(localData.UserId, prepared);
 		MessageComponent controls = new ComponentBuilderV2()
 			.WithActionRow([new ButtonBuilder()
 				.WithCustomId(this.CreateComponentId([ImportProceedComponentKind, .. importId.ToByteArray()]))
@@ -271,7 +271,7 @@ public partial class LocalCommand
 	private async Task ProceedImportAsync(SocketMessageComponent component, UserData userData, Guid importId)
 	{
 		// atomic, owner-bound take; the prepared result is applied as-is and is never reloaded or remerged
-		StagedLocalImport? prepared = this._importStore.TryTake(userData.UserId, importId);
+		StagedLocalImport? prepared = await this._importStore.TryTakeAsync(userData.UserId, importId);
 		if (prepared is null)
 		{
 			await component.QuickReply(this._localization[PSLLocalCommandKey.LocalImportExpired]);

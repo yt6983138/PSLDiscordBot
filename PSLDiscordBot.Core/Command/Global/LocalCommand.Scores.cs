@@ -196,7 +196,7 @@ public partial class LocalCommand
 			return;
 		}
 
-		Guid draftId = this._workflowStore.Add(arg.User.Id, draft with { CandidateSongIds = candidates });
+		Guid draftId = await this._workflowStore.AddAsync(arg.User.Id, draft with { CandidateSongIds = candidates });
 		MessageComponent controls = this.CreateSongSelectControls(arg, draftId, candidates);
 		await arg.QuickReply(message => message.Components = controls, this._localization[PSLLocalCommandKey.LocalScorePickSongPrompt]);
 	}
@@ -219,7 +219,7 @@ public partial class LocalCommand
 		}
 
 		LocalScoreDraft? draft = payload is [ScoreSelectComponentKind, .. var draftId]
-			? this._workflowStore.TryTake(userData.UserId, new Guid(draftId))
+			? await this._workflowStore.TryTakeAsync(userData.UserId, new Guid(draftId))
 			: null;
 		string? songId = component.Data.Values.FirstOrDefault();
 		if (draft is null || songId is null || !draft.CandidateSongIds.Contains(songId))
