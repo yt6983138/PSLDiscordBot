@@ -30,14 +30,23 @@ public static class PhigrosUtility
 		str = str.Trim().ToLower();
 		if (DifficultyAliases.TryGetValue(str, out Difficulty diff)) return diff;
 
-		return Enum.TryParse(str, true, out Difficulty difficulty) ? difficulty : null;
+		return ParseEnumUserInput<Difficulty>(str);
 	}
 	public static ScoreStatus? ParseScoreStatusWithAlias(string str)
 	{
 		str = str.Trim().ToLower();
 		if (ScoreStatusAlias.TryGetValue(str, out ScoreStatus scoreStatus)) return scoreStatus;
 
-		return Enum.TryParse(str, true, out ScoreStatus stat) ? stat : null;
+		return ParseEnumUserInput<ScoreStatus>(str);
+	}
+
+	private static T? ParseEnumUserInput<T>(string str) where T : struct, Enum
+	{
+		if (!Enum.TryParse(str, true, out T result)) return null;
+
+		// gates against invalid enum values and pure numbers, e.g. "0" or "999", for some reason Enum.TryParse will parse numbers
+		if (!Enum.IsDefined(result) || !Enum.GetNames<T>().Contains(str, StringComparer.OrdinalIgnoreCase)) return null;
+		return result;
 	}
 
 	extension<T>(T self) where T : IPhigrosCustomSerialization<T>
