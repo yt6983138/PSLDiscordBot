@@ -56,8 +56,6 @@ public partial class ImageGenerator
 
 	private ChromiumPoolService? _chromiumPoolService;
 
-	public IReadOnlyDictionary<string, object> SongDifficultyCount { get; }
-
 	private static EventId EventId { get; } = new(114512, "ImageGenerator");
 
 	public ImageGenerator(ILoggerFactory loggerFactory, PhigrosService phigrosData, AvatarHashMapService avatarHashMap, IOptions<Config> config)
@@ -67,14 +65,6 @@ public partial class ImageGenerator
 		this._avatarMapService = avatarHashMap;
 		this._config = config;
 		this._loggerFactory = loggerFactory;
-		this.SongDifficultyCount = new Dictionary<string, object>()
-		{
-			{ "TotalSongEZCount", this._phigrosDataService.NonMultiLanguageInfos.Songs.Count(x => x.Levels.ContainsKey(Difficulty.EZ)) },
-			{ "TotalSongHDCount", this._phigrosDataService.NonMultiLanguageInfos.Songs.Count(x => x.Levels.ContainsKey(Difficulty.HD)) },
-			{ "TotalSongINCount", this._phigrosDataService.NonMultiLanguageInfos.Songs.Count(x => x.Levels.ContainsKey(Difficulty.IN)) },
-			{ "TotalSongATCount", this._phigrosDataService.NonMultiLanguageInfos.Songs.Count(x => x.Levels.ContainsKey(Difficulty.AT)) },
-			{ "TotalSongCount", this._phigrosDataService.NonMultiLanguageInfos.Songs.Count }
-		};
 	}
 
 	public static void RedactSensitiveInfo(TextMap_Anonymous textMap, ImageMap_Anonymous imageMap)
@@ -136,7 +126,12 @@ public partial class ImageGenerator
 					{ "EZClearCount", sortedBestsWithoutPhis.Count(x => x.Score.Difficulty == Difficulty.EZ) },
 					{ "HDClearCount", sortedBestsWithoutPhis.Count(x => x.Score.Difficulty == Difficulty.HD) },
 					{ "INClearCount", sortedBestsWithoutPhis.Count(x => x.Score.Difficulty == Difficulty.IN) },
-					{ "ATClearCount", sortedBestsWithoutPhis.Count(x => x.Score.Difficulty == Difficulty.AT) }
+					{ "ATClearCount", sortedBestsWithoutPhis.Count(x => x.Score.Difficulty == Difficulty.AT) },
+					{ "TotalSongEZCount", this._phigrosDataService.NonMultiLanguageInfos.Songs.Count(x => x.Levels.ContainsKey(Difficulty.EZ)) },
+					{ "TotalSongHDCount", this._phigrosDataService.NonMultiLanguageInfos.Songs.Count(x => x.Levels.ContainsKey(Difficulty.HD)) },
+					{ "TotalSongINCount", this._phigrosDataService.NonMultiLanguageInfos.Songs.Count(x => x.Levels.ContainsKey(Difficulty.IN)) },
+					{ "TotalSongATCount", this._phigrosDataService.NonMultiLanguageInfos.Songs.Count(x => x.Levels.ContainsKey(Difficulty.AT)) },
+					{ "TotalSongCount", this._phigrosDataService.NonMultiLanguageInfos.Songs.Count }
 				},
 			Data = userData
 		};
@@ -155,7 +150,6 @@ public partial class ImageGenerator
 			SaveModificationDate = context.ModificationTimeUTC,
 		};
 #pragma warning restore IDE0008 // Use explicit type
-		textMap.User.PlayStatistics.MergeWith(this.SongDifficultyCount);
 		foreach (ScoreStatus status in Enum.GetValues<ScoreStatus>())
 		{
 			if (status == ScoreStatus.Bugged || status == ScoreStatus.NotFc) continue;
