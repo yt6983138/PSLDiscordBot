@@ -77,7 +77,7 @@ public class LeaderboardService
 			if (userData.IsLocal != isLocalSave)
 				return;
 
-			if (!userData.CanEnterLeaderboard(this._config.Value))
+			if (!userData.CanBeShownPublicly(this._config.Value))
 				return;
 
 			// reuse the already fetched context; only the nickname needs one extra request
@@ -101,7 +101,7 @@ public class LeaderboardService
 		using DataBaseService.DbDataRequester requester = this._dataBase.NewRequester();
 		// filter at read time too, so leftovers from an interrupted removal or a visibility change are never published
 		HashSet<ulong> enterableUsers = await requester.UserData
-			.Where(x => x.CanEnterLeaderboard(this._config.Value))
+			.Where(x => x.CanBeShownPublicly(this._config.Value))
 			.Select(x => x.UserId)
 			.ToHashSetAsync();
 		return await requester.Leaderboard
@@ -216,7 +216,7 @@ public class LeaderboardService
 		using (DataBaseService.DbDataRequester requester = this._dataBase.NewRequester())
 		{
 			users = await requester.UserData
-				.Where(x => x.CanEnterLeaderboard(this._config.Value))
+				.Where(x => x.CanBeShownPublicly(this._config.Value))
 				.Select(x => new PartialUserData(x.UserId, x.Token, x.AccountMode))
 				.ToListAsync(ct);
 		}

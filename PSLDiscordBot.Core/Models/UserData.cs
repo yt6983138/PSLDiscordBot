@@ -70,14 +70,14 @@ public class UserData
 	public bool AgreedTOS(Config config) => this.AgreedTOS(config.CurrentTOSAgreementLevel);
 
 	[Expressive(AllowBlockBody = true)]
-	public bool CanEnterLeaderboard(int currentTOSAgreementLevel)
+	public bool CanBeShownPublicly(int currentTOSAgreementLevel)
 	{
 		return this.AgreedTOS(currentTOSAgreementLevel)
 			&& this.PublicVisibility
 			&& (this.AccountMode.HasFlag(AccountMode.Local) || !this.AccountMode.HasFlag(AccountMode.International));
 	}
 	[Expressive]
-	public bool CanEnterLeaderboard(Config config) => this.CanEnterLeaderboard(config.CurrentTOSAgreementLevel);
+	public bool CanBeShownPublicly(Config config) => this.CanBeShownPublicly(config.CurrentTOSAgreementLevel);
 
 	[NotMapped]
 	[JsonIgnore]
