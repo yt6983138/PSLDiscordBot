@@ -40,7 +40,7 @@ public partial class PhotoCommand : CommandBase
 	/// <param name="Requester">Database requester owned (and disposed) by the opening.</param>
 	/// <param name="Index">Value of the <c>index</c> option.</param>
 	/// <param name="GenerateFor">Value of the <c>generate_for</c> option, if given.</param>
-	/// <param name="GenerateForUserData">Data of <paramref name="GenerateFor"/>, already checked for <c>PublicVisibility</c>; null when generating for the caller.</param>
+	/// <param name="GenerateForUserData">Data of <paramref name="GenerateFor"/>, already checked with <see cref="UserData.CanBeShownPublicly(Config)"/>; null when generating for the caller.</param>
 	/// <param name="CallerData">The caller's own data.</param>
 	private sealed record PhotoRequest(
 		DataBaseService.DbDataRequester Requester,
@@ -56,7 +56,7 @@ public partial class PhotoCommand : CommandBase
 
 	/// <summary>
 	/// Shared opening of the photo subcommands: resolves <c>index</c> and <c>generate_for</c>, applies the
-	/// <c>PublicVisibility</c> gate, then calls <see cref="HandleAsync"/>. The old commands interleave leaf-specific
+	/// <see cref="UserData.CanBeShownPublicly(Config)"/> gate, then calls <see cref="HandleAsync"/>. The old commands interleave leaf-specific
 	/// validation (filters, song search, cooldown) between the gate and the fetch, so the fetch and redaction are
 	/// helpers (<see cref="FetchAsync"/>, <see cref="RedactIfForOther"/>) that the handler calls at the same point as before.
 	/// </summary>
@@ -82,7 +82,7 @@ public partial class PhotoCommand : CommandBase
 			if (generateFor is not null)
 			{
 				generateForUserData = await requester.GetUserDataDirectlyAsync(generateFor.Id);
-				if (generateForUserData is null || !generateForUserData.PublicVisibility)
+				if (generateForUserData is null || !generateForUserData.CanBeShownPublicly(this._config.Value))
 				{
 					await arg.QuickReply(this._localization[PSLCommonMessageKey.GenerateForNoPermission]);
 					return;
