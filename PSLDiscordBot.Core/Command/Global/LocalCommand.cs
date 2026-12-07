@@ -6,12 +6,12 @@ namespace PSLDiscordBot.Core.Command.Global;
 public partial class LocalCommand : CommandBase
 {
 	private readonly SaveService _saveService;
-	private readonly LocalWorkflowStore<LocalScoreDraft> _workflowStore;
-	private readonly LocalWorkflowStore<StagedLocalImport> _importStore;
+	private readonly OwnedSingleUseCache<LocalScoreDraft> _workflowStore;
+	private readonly OwnedSingleUseCache<StagedLocalImport> _importStore;
 	private readonly LocalImportService _importService;
 	private readonly AvatarHashMapService _avatarHashMapService;
 
-	public LocalCommand(IServiceProvider provider, SaveService saveService, LocalWorkflowStore<LocalScoreDraft> workflowStore, LocalWorkflowStore<StagedLocalImport> importStore, LocalImportService importService, AvatarHashMapService avatarHashMapService) : base(provider)
+	public LocalCommand(IServiceProvider provider, SaveService saveService, OwnedSingleUseCache<LocalScoreDraft> workflowStore, OwnedSingleUseCache<StagedLocalImport> importStore, LocalImportService importService, AvatarHashMapService avatarHashMapService) : base(provider)
 	{
 		this._saveService = saveService;
 		this._workflowStore = workflowStore;

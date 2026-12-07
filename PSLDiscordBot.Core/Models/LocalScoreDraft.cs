@@ -2,7 +2,7 @@ namespace PSLDiscordBot.Core.Models;
 
 /// <summary>
 /// Submitted manual-score values awaiting a song selection. Holds values and offered song IDs only; the owner is bound by
-/// <see cref="Services.LocalWorkflowStore{TPayload}"/>.
+/// <see cref="Services.OwnedSingleUseCache{TPayload}"/>.
 /// </summary>
 /// <param name="Difficulty">Chart difficulty the submission targets.</param>
 /// <param name="Remove">True for removal; otherwise the score values are written.</param>

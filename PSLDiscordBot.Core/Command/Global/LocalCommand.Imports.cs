@@ -240,7 +240,7 @@ public partial class LocalCommand
 			return;
 		}
 
-		Guid importId = await this._importStore.AddAsync(localData.UserId, prepared);
+		Guid importId = this._importStore.Add(localData.UserId, prepared);
 		MessageComponent controls = new ComponentBuilderV2()
 			.WithActionRow([new ButtonBuilder()
 				.WithCustomId(this.CreateComponentId([ImportProceedComponentKind, .. importId.ToByteArray()]))
@@ -249,7 +249,7 @@ public partial class LocalCommand
 			.Build();
 
 		string proceedHint = this._localization[PSLLocalCommandKey.LocalImportProceedHint]
-			.GetFormatted(arg.UserLocale, LocalWorkflowStore<StagedLocalImport>.LifeTime);
+			.GetFormatted(arg.UserLocale, OwnedSingleUseCache<StagedLocalImport>.LifeTime);
 
 		FileAttachment[] issues = [];
 		if (prepared.Report.Issues.Count > 0)
@@ -271,7 +271,7 @@ public partial class LocalCommand
 	private async Task ProceedImportAsync(SocketMessageComponent component, UserData userData, Guid importId)
 	{
 		// atomic, owner-bound take; the prepared result is applied as-is and is never reloaded or remerged
-		StagedLocalImport? prepared = await this._importStore.TryTakeAsync(userData.UserId, importId);
+		StagedLocalImport? prepared = this._importStore.TryTake(userData.UserId, importId);
 		if (prepared is null)
 		{
 			await component.QuickReply(this._localization[PSLLocalCommandKey.LocalImportExpired]);

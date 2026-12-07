@@ -113,7 +113,7 @@ public partial class PhotoCommand
 				{
 					await arg.QuickReply(this._localization[PSLPhotoCommandKey.PhotoBestStillInCoolDown],
 						this._config.Value.GetPhotoCoolDownWhenLargerThan,
-						coolDownUntil - DateTime.Now);
+						coolDownUntil - DateTime.UtcNow);
 					return;
 				}
 				this._root._coolDownService.Set(arg.User.Id);
