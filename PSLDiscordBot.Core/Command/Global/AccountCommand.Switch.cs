@@ -42,7 +42,7 @@ public partial class AccountCommand
 				await arg.QuickReply(this._localization[PSLAccountCommandKey.AccountSwitchCloudAlreadyCloud]);
 				return;
 			}
-			if (!await this._root._saveService.UseCloudAsync(arg.User.Id))
+			if (!await this._root._accountService.UseCloudAsync(arg.User.Id))
 			{
 				await arg.QuickReply(this._localization[PSLAccountCommandKey.AccountSwitchCloudNoBinding]);
 				return;

@@ -41,10 +41,12 @@ public partial class AccountCommand : CommandBase
 	private const byte DeleteConfirmComponentKind = 0x01;
 
 	private readonly SaveService _saveService;
+	private readonly AccountService _accountService;
 
-	public AccountCommand(IServiceProvider provider, SaveService saveService) : base(provider)
+	public AccountCommand(IServiceProvider provider, SaveService saveService, AccountService accountService) : base(provider)
 	{
 		this._saveService = saveService;
+		this._accountService = accountService;
 	}
 
 	public override bool RunOnDifferentThread => true;
@@ -92,13 +94,13 @@ public partial class AccountCommand : CommandBase
 			}
 		}
 
-		await this._saveService.DeleteAccountAsync(arg.User.Id);
+		await this._accountService.DeleteAccountAsync(arg.User.Id);
 		await component.QuickReply(message => message.Components = null, this._localization[PSLAccountCommandKey.AccountDeleteSuccess]);
 	}
 
 	private async Task StartLocalAndReplyAsync(SocketSlashCommand arg)
 	{
-		await this._saveService.StartLocalAsync(arg.User.Id, this._config.Value.CurrentTOSAgreementLevel, GetInitialNickname(arg.User));
+		await this._accountService.StartLocalAsync(arg.User.Id, this._config.Value.CurrentTOSAgreementLevel, GetInitialNickname(arg.User));
 		await arg.QuickReply(this._localization[PSLAccountCommandKey.AccountLocalModeActive]);
 	}
 
@@ -114,7 +116,7 @@ public partial class AccountCommand : CommandBase
 
 	private async Task ActivateCloudAndReplyAsync(SocketSlashCommand arg, UserData? existing, UserData userData)
 	{
-		await this._saveService.ActivateCloudAsync(userData);
+		await this._accountService.ActivateCloudAsync(userData);
 		await arg.QuickReply(existing is not null
 			? this._localization[PSLAccountCommandKey.AccountRegisterCloudOverwritten]
 			: this._localization[PSLAccountCommandKey.AccountRegisterCloudSuccess]);

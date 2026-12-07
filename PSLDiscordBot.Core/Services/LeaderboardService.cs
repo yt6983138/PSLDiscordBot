@@ -13,7 +13,6 @@ public class LeaderboardService
 	private readonly IOptions<Config> _config;
 	private readonly IDiscordClientService _discordClient;
 	private readonly PhigrosService _phigrosService;
-	private readonly SaveService _saveService;
 	private readonly LocalSaveStore _localSaveStore;
 
 	public LeaderboardService(
@@ -23,25 +22,25 @@ public class LeaderboardService
 		IDiscordClientService discordClient,
 		PhigrosService phigrosService,
 		SaveService saveService,
-		LocalSaveStore localSaveStore)
+		LocalSaveStore localSaveStore,
+		AccountService accountService)
 	{
 		this._logger = logger;
 		this._dataBase = dataBase;
 		this._config = config;
 		this._discordClient = discordClient;
 		this._phigrosService = phigrosService;
-		this._saveService = saveService;
 		this._localSaveStore = localSaveStore;
 
 		saveService.OnSaveContextFetched += this.SaveService_OnSaveContextFetched;
-		saveService.OnLeaderboardEntryInvalidated += this.SaveService_OnLeaderboardEntryInvalidated;
+		accountService.OnAccountDeleted += this.AccountService_OnAccountDeleted;
 	}
 
 	/// <summary>
 	/// Removes the entry after a committed account deletion. Runs under the leaderboard lock so it cannot interleave
 	/// with a publish that is still in progress.
 	/// </summary>
-	private async Task SaveService_OnLeaderboardEntryInvalidated(object? sender, ulong userId)
+	private async Task AccountService_OnAccountDeleted(object? sender, ulong userId)
 	{
 		try
 		{

@@ -216,7 +216,7 @@ public partial class LocalCommand
 		UserData? localData = await this.GetRegisteredUserOrReplyAsync(arg, data);
 		if (localData is null) return;
 
-		await this._saveService.EnsureLocalSaveAsync(localData.UserId, AccountCommand.GetInitialNickname(arg.User));
+		await this._accountService.EnsureLocalSaveAsync(localData.UserId, AccountCommand.GetInitialNickname(arg.User));
 
 		LocalSaveData save;
 		try

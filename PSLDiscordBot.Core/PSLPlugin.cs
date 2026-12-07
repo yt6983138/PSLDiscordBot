@@ -172,7 +172,8 @@ public class PSLPlugin : IPlugin<PSLPlugin>
 			.AddSingleton<TosConstraint>()
 			.AddSingleton<AdminConstraint>()
 			.AddSingleton<AliasAdminConstraint>()
-			.AddSingleton<AliasAdminStrictConstraint>();
+			.AddSingleton<AliasAdminStrictConstraint>()
+			.AddSingleton<AccountService>();
 
 		hostBuilder.Services.AddAssemblyToMvc<PSLPlugin>();
 
