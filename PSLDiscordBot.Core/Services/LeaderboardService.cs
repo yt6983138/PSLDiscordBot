@@ -13,7 +13,7 @@ public class LeaderboardService
 	private readonly IOptions<Config> _config;
 	private readonly IDiscordClientService _discordClient;
 	private readonly PhigrosService _phigrosService;
-	private readonly LocalSaveStore _localSaveStore;
+	private readonly LocalSaveService _localSaveService;
 
 	public LeaderboardService(
 		ILogger<LeaderboardService> logger,
@@ -22,7 +22,7 @@ public class LeaderboardService
 		IDiscordClientService discordClient,
 		PhigrosService phigrosService,
 		SaveService saveService,
-		LocalSaveStore localSaveStore,
+		LocalSaveService localSaveService,
 		AccountService accountService)
 	{
 		this._logger = logger;
@@ -30,7 +30,7 @@ public class LeaderboardService
 		this._config = config;
 		this._discordClient = discordClient;
 		this._phigrosService = phigrosService;
-		this._localSaveStore = localSaveStore;
+		this._localSaveService = localSaveService;
 
 		saveService.OnSaveContextFetched += this.SaveService_OnSaveContextFetched;
 		accountService.OnAccountDeleted += this.AccountService_OnAccountDeleted;
@@ -113,7 +113,7 @@ public class LeaderboardService
 	{
 		ISave save;
 		if (account.HasFlag(AccountMode.Local))
-			save = await this._localSaveStore.LoadAsync(userId);
+			save = await this._localSaveService.LoadAsync(userId);
 		else if (!string.IsNullOrEmpty(token) && !account.HasFlag(AccountMode.International)) // has a token + !local, must be cloud
 			save = new Save(token, false);
 		else return null;

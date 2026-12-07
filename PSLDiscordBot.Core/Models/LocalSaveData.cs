@@ -25,7 +25,7 @@ public sealed class LocalSaveData : ISave, ISaveContext, IPhigrosCustomSerializa
 	private readonly record struct Entry(byte ObjectVersion, byte[] Data);
 
 	private readonly Dictionary<string, Entry> _entries = [with(StringComparer.Ordinal)];
-	private LocalSaveStore? _store;
+	private LocalSaveService? _store;
 	private ulong _userId;
 
 	/// <summary>
@@ -189,11 +189,11 @@ public sealed class LocalSaveData : ISave, ISaveContext, IPhigrosCustomSerializa
 	/// Commits the complete payload to the user's local row (last write wins). The creation date of an existing row is
 	/// kept; the object's dates are updated only after the database operation succeeds.
 	/// </summary>
-	/// <exception cref="InvalidOperationException">Thrown when this object was not loaded through <see cref="LocalSaveStore"/>.</exception>
+	/// <exception cref="InvalidOperationException">Thrown when this object was not loaded through <see cref="LocalSaveService"/>.</exception>
 	public async Task SaveAsync()
 	{
 		if (this._store is null)
-			throw new InvalidOperationException("This local save is not bound to a persistence store. Load it through LocalSaveStore before saving.");
+			throw new InvalidOperationException("This local save is not bound to a persistence store. Load it through LocalSaveService before saving.");
 
 		byte[] bytes = this.SerializeToBytes(out byte version);
 
@@ -208,7 +208,7 @@ public sealed class LocalSaveData : ISave, ISaveContext, IPhigrosCustomSerializa
 	/// <summary>
 	/// Attaches this object to its persistence store and the SQL metadata it was loaded with.
 	/// </summary>
-	internal void Bind(LocalSaveStore store, ulong userId, DateTime creationTimeUtc, DateTime modificationTimeUtc)
+	internal void Bind(LocalSaveService store, ulong userId, DateTime creationTimeUtc, DateTime modificationTimeUtc)
 	{
 		this._store = store;
 		this._userId = userId;

@@ -1,4 +1,5 @@
 using PSLDiscordBot.Core.Models.LocalImport;
+using PSLDiscordBot.Core.Services.Exceptions;
 using System.Text;
 
 namespace PSLDiscordBot.Core.Command.Global;
@@ -221,7 +222,7 @@ public partial class LocalCommand
 		LocalSaveData save;
 		try
 		{
-			save = await this._saveService.ReadLocalSaveAsync(localData.UserId);
+			save = await this._localSaveService.LoadAsync(localData.UserId);
 		}
 		catch (SaveSourceUnavailableException ex) when (ex.Reason == SaveSourceUnavailableReason.LocalSaveMissing)
 		{
@@ -232,7 +233,7 @@ public partial class LocalCommand
 		StagedLocalImport prepared = this._importService.StageImport(localData.UserId, save, parsed, mode);
 		if (!prepared.RequiresConfirmation)
 		{
-			bool applied = await this._saveService.CommitLocalImportAsync(prepared);
+			bool applied = await this._localSaveService.SaveIfChangedAsync(prepared);
 			string report = this.GetImportPreviewText(arg, prepared.Report);
 			await arg.QuickReply(applied
 				? $"{this._localization[PSLLocalCommandKey.LocalImportApplied].GetFormatted(arg.UserLocale)}\n{report}"
@@ -278,7 +279,7 @@ public partial class LocalCommand
 			return;
 		}
 
-		bool applied = await this._saveService.CommitLocalImportAsync(prepared);
+		bool applied = await this._localSaveService.SaveIfChangedAsync(prepared);
 		await component.QuickReply(message => message.Components = null, this._localization[applied ? PSLLocalCommandKey.LocalImportApplied : PSLLocalCommandKey.LocalEditNoChange]);
 	}
 

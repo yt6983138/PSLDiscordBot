@@ -1,3 +1,5 @@
+using PSLDiscordBot.Core.Services.Exceptions;
+
 namespace PSLDiscordBot.Core.Command.Global;
 
 public partial class LocalCommand
@@ -241,7 +243,7 @@ public partial class LocalCommand
 		LocalSaveData save;
 		try
 		{
-			save = await this._saveService.ReadLocalSaveAsync(userData.UserId);
+			save = await this._localSaveService.LoadAsync(userData.UserId);
 		}
 		catch (SaveSourceUnavailableException ex) when (ex.Reason == SaveSourceUnavailableReason.LocalSaveMissing)
 		{

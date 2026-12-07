@@ -1,14 +1,17 @@
+using PSLDiscordBot.Core.Models.LocalImport;
+using PSLDiscordBot.Core.Services.Exceptions;
+
 namespace PSLDiscordBot.Core.Services;
 
 /// <summary>
 /// Whole-row persistence for local save collections. Each operation uses its own requester, so loaded
 /// <see cref="LocalSaveData"/> objects never retain a DbContext.
 /// </summary>
-public sealed class LocalSaveStore
+public sealed class LocalSaveService
 {
 	private readonly DataBaseService _dataBaseService;
 
-	public LocalSaveStore(DataBaseService dataBaseService)
+	public LocalSaveService(DataBaseService dataBaseService)
 	{
 		this._dataBaseService = dataBaseService;
 	}
@@ -52,5 +55,49 @@ public sealed class LocalSaveStore
 		LocalSaveEntity persisted = await requester.UpsertLocalSaveAsync(entity);
 		await requester.SaveChangesAsync();
 		return persisted;
+	}
+
+	public async Task<(LocalSaveData? Save, Exception? Exception)> TryGetAsync(UserData userData)
+	{
+		if (!userData.IsLocal)
+			return (null, new SaveSourceUnavailableException(SaveSourceUnavailableReason.WrongAccountMode));
+
+		try
+		{
+			return (await this.LoadAsync(userData.UserId), null);
+		}
+		catch (Exception ex)
+		{
+			return (null, ex);
+		}
+	}
+	/// <summary>
+	/// Commits a prepared import as the complete new local payload (last write wins); the current content is not merged.
+	/// Only the current row's dates are kept from the load. Returns false without saving when the content is unchanged.
+	/// </summary>
+	public async Task<bool> SaveIfChangedAsync(StagedLocalImport prepared)
+	{
+		LocalSaveData current = await this.LoadAsync(prepared.UserId);
+		if (SerializeLocalSave(current).SequenceEqual(SerializeLocalSave(prepared.Snapshot)))
+			return false;
+
+		prepared.Snapshot.Bind(this, prepared.UserId, current.CreationTimeUTC, current.ModificationTimeUTC);
+		await prepared.Snapshot.SaveAsync();
+		return true;
+	}
+	private static byte[] SerializeLocalSave(LocalSaveData save)
+	{
+		byte[] payload;
+		byte objectVersion;
+		using (MemoryStream stream = new())
+		{
+			using (BinaryWriter writer = new(stream))
+			{
+				save.Serialize(writer, out objectVersion);
+			}
+			payload = stream.ToArray();
+		}
+
+		return [objectVersion, .. payload];
 	}
 }

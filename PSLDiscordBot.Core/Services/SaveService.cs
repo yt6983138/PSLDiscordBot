@@ -1,30 +1,9 @@
 using PSLDiscordBot.Analyzer.AsyncEventHelper;
-using PSLDiscordBot.Core.Models.LocalImport;
+using PSLDiscordBot.Core.Services.Exceptions;
 using System.Runtime.ExceptionServices;
 using System.Text.Json;
 
 namespace PSLDiscordBot.Core.Services;
-
-public enum SaveSourceUnavailableReason
-{
-	WrongAccountMode,
-	LocalSaveMissing,
-	NoCloudSaves,
-}
-
-/// <summary>
-/// Thrown when the requested save source cannot be read. Expected outcomes are answered by the reply adapters.
-/// </summary>
-public sealed class SaveSourceUnavailableException : Exception
-{
-	public SaveSourceUnavailableReason Reason { get; }
-
-	public SaveSourceUnavailableException(SaveSourceUnavailableReason reason)
-		: base(reason.ToString())
-	{
-		this.Reason = reason;
-	}
-}
 
 /// <summary>
 /// Arguments of <see cref="SaveService.OnSaveContextFetched"/>. <paramref name="UserId"/> is the save owner (not
@@ -39,8 +18,9 @@ public record class SaveContextFetchEventArg(ISave Save, ISaveContext Context, i
 public partial class SaveService
 {
 	private readonly ILogger<SaveService> _logger;
-	private readonly LocalSaveStore _localSaveStore;
+	private readonly LocalSaveService _localSaveService;
 	private readonly LocalizationService _localization;
+	private readonly CloudSaveService _cloudSaveService;
 
 	/// <summary>
 	/// Raised after a successful read of the user's active source (cloud or local) through one of the <see cref="UserData"/>
@@ -51,60 +31,28 @@ public partial class SaveService
 	[GenerateAsyncEvent]
 	public partial event AsyncEventHandler<SaveContextFetchEventArg>? OnSaveContextFetched;
 
-	public SaveService(ILogger<SaveService> logger, LocalSaveStore localSaveStore, LocalizationService localization)
+	public SaveService(ILogger<SaveService> logger, LocalSaveService localSaveService, LocalizationService localization, CloudSaveService cloudSaveService)
 	{
 		this._logger = logger;
-		this._localSaveStore = localSaveStore;
+		this._localSaveService = localSaveService;
 		this._localization = localization;
+		this._cloudSaveService = cloudSaveService;
 	}
 
-	#region Tuple loaders
-	public async Task<(SaveContext? Save, Exception? Exception)> TryGetCloudSaveAsync(UserData userData, int index = 0)
-	{
-		if (userData.IsLocal)
-			return (null, new SaveSourceUnavailableException(SaveSourceUnavailableReason.WrongAccountMode));
-
-		try
-		{
-			return (await this.ReadCloudSaveAsync(userData.SaveCache, index), null);
-		}
-		catch (Exception ex)
-		{
-			return (null, ex);
-		}
-	}
-
-	public async Task<(LocalSaveData? Save, Exception? Exception)> TryGetLocalSaveAsync(UserData userData)
-	{
-		if (!userData.IsLocal)
-			return (null, new SaveSourceUnavailableException(SaveSourceUnavailableReason.WrongAccountMode));
-
-		try
-		{
-			return (await this.ReadLocalSaveAsync(userData.UserId), null);
-		}
-		catch (Exception ex)
-		{
-			return (null, ex);
-		}
-	}
-	#endregion
-
-	#region Generic loader
 	/// <summary>
 	/// Returns the active source and throws on failure. With <paramref name="requireCurrent"/> false, an absent local row
 	/// may use the retained cloud binding; present or failing sources never fall back.
 	/// </summary>
 	public async Task<(ISaveContext, ISave)> GetSaveAsync(UserData userData, int index = 0, bool requireCurrent = true)
 	{
-		LocalSaveData? local = await this._localSaveStore.TryLoadAsync(userData.UserId);
+		LocalSaveData? local = await this._localSaveService.TryLoadAsync(userData.UserId);
 
 		if (!userData.IsLocal)
 		{
 			if (!requireCurrent && !userData.HasCloudBinding)
 				return (local ?? throw new SaveSourceUnavailableException(SaveSourceUnavailableReason.LocalSaveMissing), local);
 
-			return (await this.ReadCloudSaveAsync(userData.SaveCache, index), userData.SaveCache);
+			return (await this._cloudSaveService.GetAsync(userData.SaveCache, index), userData.SaveCache);
 		}
 
 		if (local is not null)
@@ -112,9 +60,8 @@ public partial class SaveService
 		if (requireCurrent || !userData.HasCloudBinding)
 			throw new SaveSourceUnavailableException(SaveSourceUnavailableReason.LocalSaveMissing);
 
-		return (await this.ReadCloudSaveAsync(userData.SaveCache, index), userData.SaveCache);
+		return (await this._cloudSaveService.GetAsync(userData.SaveCache, index), userData.SaveCache);
 	}
-
 	/// <summary>
 	/// Player metadata for a context returned by this service. Local collections carry it natively; only cloud contexts
 	/// read the cached cloud metadata, so local accounts never touch the cloud client.
@@ -123,57 +70,7 @@ public partial class SaveService
 	{
 		return context is LocalSaveData local ? Task.FromResult(local.PlayerInfo) : userData.SaveCache.GetPlayerInfoAsync();
 	}
-	#endregion
 
-	#region Shared readers (no mode checks; used by explicit loaders and source acquisition)
-	private async Task<SaveContext> ReadCloudSaveAsync(Save save, int index)
-	{
-		List<SaveInfo> rawSaves = (await save.GetSaveInfoFromCloudAsync()).Results;
-		if (rawSaves.Count == 0)
-			throw new SaveSourceUnavailableException(SaveSourceUnavailableReason.NoCloudSaves);
-
-		return await save.GetSaveContextAsync(index);
-	}
-
-	[Obsolete("Use LocalSaveStore.LoadAsync instead")]
-	internal Task<LocalSaveData> ReadLocalSaveAsync(ulong userId)
-	{
-		return this._localSaveStore.LoadAsync(userId);
-	}
-
-	/// <summary>
-	/// Commits a prepared import as the complete new local payload (last write wins); the current content is not merged.
-	/// Only the current row's dates are kept from the load. Returns false without saving when the content is unchanged.
-	/// </summary>
-	public async Task<bool> CommitLocalImportAsync(StagedLocalImport prepared)
-	{
-		LocalSaveData current = await this.ReadLocalSaveAsync(prepared.UserId);
-		if (SerializeLocalSave(current).SequenceEqual(SerializeLocalSave(prepared.Snapshot)))
-			return false;
-
-		prepared.Snapshot.Bind(this._localSaveStore, prepared.UserId, current.CreationTimeUTC, current.ModificationTimeUTC);
-		await prepared.Snapshot.SaveAsync();
-		return true;
-	}
-
-	private static byte[] SerializeLocalSave(LocalSaveData save)
-	{
-		byte[] payload;
-		byte objectVersion;
-		using (MemoryStream stream = new())
-		{
-			using (BinaryWriter writer = new(stream))
-			{
-				save.Serialize(writer, out objectVersion);
-			}
-			payload = stream.ToArray();
-		}
-
-		return [objectVersion, .. payload];
-	}
-	#endregion
-
-	#region Reply adapters
 	/// <summary>
 	/// Cloud adapter for a <see cref="Save"/> without account-mode information. Used by commands that only hold a
 	/// token (account, analyze-save, get-scores-by-token, local import). It never raises the fetched hook;
@@ -181,18 +78,18 @@ public partial class SaveService
 	/// </summary>
 	public Task<SaveContext?> TryHandleCloudAsync(Save save, IDiscordInteraction interaction, int index = 0, bool autoThrow = true)
 	{
-		return this.HandleAsync(interaction, autoThrow, () => this.ReadCloudSaveAsync(save, index));
+		return this.HandleAsync(interaction, autoThrow, () => this._cloudSaveService.GetAsync(save, index));
 	}
 
 	/// <summary>
-	/// Cloud adapter: requires cloud mode, loads through <see cref="TryGetCloudSaveAsync"/> semantics, and raises the
+	/// Cloud adapter: requires cloud mode, loads through <see cref="CloudSaveService.TryGetAsync(UserData, int)"/> semantics, and raises the
 	/// cloud-fetched hook for this eligible active-cloud ordinary read.
 	/// </summary>
 	public Task<ISaveContext?> TryHandleCloudAndFetchAsync(UserData userData, IDiscordInteraction interaction, int index = 0, bool autoThrow = true)
 	{
 		return this.HandleAsync<ISaveContext>(interaction, autoThrow, async () =>
 		{
-			(ISaveContext? context, Exception? exception) = await this.TryGetCloudSaveAsync(userData, index);
+			(ISaveContext? context, Exception? exception) = await this._cloudSaveService.TryGetAsync(userData, index);
 			if (exception is not null)
 				ExceptionDispatchInfo.Throw(exception);
 
@@ -211,7 +108,7 @@ public partial class SaveService
 			if (!userData.IsLocal)
 				throw new SaveSourceUnavailableException(SaveSourceUnavailableReason.WrongAccountMode);
 
-			LocalSaveData local = await this.ReadLocalSaveAsync(userData.UserId);
+			LocalSaveData local = await this._localSaveService.LoadAsync(userData.UserId);
 			await this.RaiseSaveContextFetched(local, local, 0, userData.UserId, interaction);
 			return local;
 		});
@@ -298,5 +195,4 @@ public partial class SaveService
 				return Task.CompletedTask;
 			});
 	}
-	#endregion
 }

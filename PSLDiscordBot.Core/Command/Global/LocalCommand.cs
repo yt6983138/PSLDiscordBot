@@ -11,6 +11,7 @@ public partial class LocalCommand : CommandBase
 	private readonly LocalImportService _importService;
 	private readonly AvatarHashMapService _avatarHashMapService;
 	private readonly AccountService _accountService;
+	private readonly LocalSaveService _localSaveService;
 
 	public LocalCommand(
 		IServiceProvider provider,
@@ -19,7 +20,8 @@ public partial class LocalCommand : CommandBase
 		OwnedSingleUseCache<StagedLocalImport> importStore,
 		LocalImportService importService,
 		AvatarHashMapService avatarHashMapService,
-		AccountService accountService) : base(provider)
+		AccountService accountService,
+		LocalSaveService localSaveService) : base(provider)
 	{
 		this._saveService = saveService;
 		this._workflowStore = workflowStore;
@@ -27,6 +29,7 @@ public partial class LocalCommand : CommandBase
 		this._importService = importService;
 		this._avatarHashMapService = avatarHashMapService;
 		this._accountService = accountService;
+		this._localSaveService = localSaveService;
 	}
 
 	public override OneOf<string, LocalizedString> PSLName => this._localization[PSLLocalCommandKey.LocalName];
