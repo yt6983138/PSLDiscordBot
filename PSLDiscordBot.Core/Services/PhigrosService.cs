@@ -1,18 +1,11 @@
 ﻿using PhiInfo.CLI;
 using PhiInfo.Core.Models.Information;
-using SmartFormat;
 using System.Text.Json;
 
 namespace PSLDiscordBot.Core.Services;
 
-public record class CallbackLoginRequest(CallbackLoginData Data, Func<TapTapTokenData, Task> Callback, bool UseChinaEndpoint);
 public class PhigrosService
 {
-	private readonly Config _config;
-
-	private readonly Dictionary<ulong, CallbackLoginRequest> _callbackLoginRequests = [];
-	public IReadOnlyDictionary<ulong, CallbackLoginRequest> CallbackLoginRequests => this._callbackLoginRequests;
-
 	public NonMultiLanguageInfos NonMultiLanguageInfos { get; set; } = new([], [], [], "0.0.0", 0, false);
 	// using Localization.Language intentionally since i already make sure enum names in PhiInfo.Core.Models.Language 
 	// are the same as Localization.Language
@@ -44,10 +37,8 @@ public class PhigrosService
 
 	public PhigrosService(IOptions<Config> config)
 	{
-		this._config = config.Value;
-
 		(this.NonMultiLanguageInfos, this.MultiLanguageInfos) =
-			LoadData(this._config.NonMultiLanguageInfoLocation, this._config.MultiLanguageInfoLocationFormat);
+			LoadData(config.Value.NonMultiLanguageInfoLocation, config.Value.MultiLanguageInfoLocationFormat);
 
 		static bool IsSpecialScore(PhigrosService self, string id)
 		{
@@ -153,24 +144,6 @@ public class PhigrosService
 
 	public static bool IsTsv(string filename)
 		=> filename.EndsWith(".tsv", StringComparison.InvariantCultureIgnoreCase);
-
-	public CallbackLoginData GenerateCallbackLoginRequest(ulong userId, bool useChinaEndpoint, Func<TapTapTokenData, Task> callback)
-	{
-		lock (this._callbackLoginRequests)
-		{
-			CallbackLoginData data = TapTapHelper.GenerateCallbackLoginUrl(Smart.Format(this._config.CallbackLoginUrlTemplate, userId), useChinaEndpoint);
-
-			this._callbackLoginRequests[userId] = new(data, callback, useChinaEndpoint);
-			return data;
-		}
-	}
-	public bool RemoveLoginRequest(ulong userId)
-	{
-		lock (this._callbackLoginRequests)
-		{
-			return this._callbackLoginRequests.Remove(userId);
-		}
-	}
 
 	public void GetCompleteScores(GameRecord record, out List<CompleteScore> phis, out List<CompleteScore> others, out double rks)
 	{

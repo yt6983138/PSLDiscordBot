@@ -40,8 +40,8 @@ public partial class AccountCommand
 		{
 			CompleteQRCodeData qrCode = await TapTapHelper.RequestLoginQrCode(useChinaEndpoint: true);
 			DateTime stopAt = DateTime.Now + new TimeSpan(0, 0, qrCode.ExpiresInSeconds - 15);
-			await arg.QuickReply(this._localization[PSLAccountCommandKey.AccountRegisterQrCodeBegin], new QRCodeDataModel(qrCode, false));
-			string? token = await ListenQrCodeChange(qrCode, true, stopAt);
+			await arg.QuickReply(this._localization[PSLAccountCommandKey.AccountRegisterQrCodeBegin], new QRCodeDataModel(qrCode));
+			string? token = await ListenQrCodeChange(qrCode, stopAt);
 
 			if (token is null)
 			{
