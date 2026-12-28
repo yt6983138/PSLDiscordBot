@@ -237,7 +237,6 @@ public class PSLPlugin : IPlugin<PSLPlugin>
 		database.AddOrReplaceUserDataAsync(new(
 		   Secret.AdminId,
 		   Secret.PhigrosToken,
-		   Secret.IsInternational,
 		   100,
 		   true)).Wait();
 		database.SaveChanges();

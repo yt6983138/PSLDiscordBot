@@ -9,8 +9,6 @@ namespace PSLDiscordBot.Core.Models;
 [PrimaryKey(nameof(UserId))]
 public class UserData
 {
-	internal const string InternationalObsoleteMessage = "International mode will go away on 2026/10/31.";
-
 	public ulong UserId { get; set; }
 
 	/// <summary>
@@ -39,22 +37,14 @@ public class UserData
 	public bool HasCloudBinding => !string.IsNullOrEmpty(this.Token);
 
 	/// <summary>
-	/// Cloud region (<see cref="AccountMode.International"/> bit). Changing it drops the cached cloud client.
+	/// Legacy flag (<see cref="AccountMode.International"/> bit): the binding was made for the discontinued
+	/// international service. It cannot be set anymore; <see cref="BindChinaCloud"/> clears it.
 	/// </summary>
 	[NotMapped]
-	public bool IsInternational
-	{
-		get => this.AccountMode.HasFlag(AccountMode.International);
-		[Obsolete(InternationalObsoleteMessage)]
-		set
-		{
-			this.AccountMode = value ? this.AccountMode | AccountMode.International : this.AccountMode & ~AccountMode.International;
-			this.SaveCache = null;
-		}
-	}
+	public bool IsInternational => this.AccountMode.HasFlag(AccountMode.International);
 
 	/// <summary>
-	/// Local mode (<see cref="AccountMode.Local"/> bit). Only this bit changes; the cloud region is kept.
+	/// Local mode (<see cref="AccountMode.Local"/> bit). Only this bit changes; the other bits are kept.
 	/// </summary>
 	[NotMapped]
 	public bool IsLocal
@@ -96,10 +86,9 @@ public class UserData
 		private set;
 	}
 
-	public UserData(ulong userId, string? token, bool isInternational, int tosAgreementLevel, bool publicVisibility, string showFormat = ".00")
+	public UserData(ulong userId, string? token, int tosAgreementLevel, bool publicVisibility, string showFormat = ".00")
 	{
 		this.Token = token;
-		this.IsInternational = isInternational;
 		this.UserId = userId;
 		this.ShowFormat = showFormat;
 		this.TOSAgreementLevel = tosAgreementLevel;
@@ -108,6 +97,15 @@ public class UserData
 #pragma warning disable CS8618 // Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.
 	private UserData() { }
 #pragma warning restore CS8618 // Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.
+
+	/// <summary>
+	/// Replaces the cloud binding with a China one, clearing the legacy international flag. Local mode is not changed.
+	/// </summary>
+	public void BindChinaCloud(string? token)
+	{
+		this.Token = token; // also drops the cached client
+		this.AccountMode &= ~AccountMode.International;
+	}
 
 	public virtual UserData ShallowCopy()
 	{

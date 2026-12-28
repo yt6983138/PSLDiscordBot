@@ -32,6 +32,6 @@ public class GetTokenForCommand : AdminCommandBase
 			return;
 		}
 
-		await arg.QuickReply($"The user's token is ||`{result.Token}`||, is international: {result.IsInternational}");
+		await arg.QuickReply($"The user's token is ||`{result.Token}`||");
 	}
 }

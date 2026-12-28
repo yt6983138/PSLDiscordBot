@@ -49,7 +49,7 @@ public partial class AccountCommand
 				return;
 			}
 
-			UserData userData = new(arg.User.Id, token, false, this._config.Value.CurrentTOSAgreementLevel, false);
+			UserData userData = new(arg.User.Id, token, this._config.Value.CurrentTOSAgreementLevel, false);
 			_ = await userData.SaveCache.GetPlayerInfoAsync();
 			await this._root.ActivateCloudAndReplyAsync(arg, data, userData);
 		}
@@ -89,7 +89,6 @@ public partial class AccountCommand
 			UserData tmp = new(
 				arg.User.Id,
 				token,
-				false,
 				this._config.Value.CurrentTOSAgreementLevel,
 				false);
 

@@ -33,7 +33,7 @@ public class AnalyzeSaveCommand : AdminCommandBase
 	{
 		ulong userId = arg.User.Id;
 		string token = arg.GetOption<string>("token");
-		UserData userData = new(userId, token, false, 0, false);
+		UserData userData = new(userId, token, 0, false);
 		int index = arg.GetIntegerOptionAsInt32OrDefault("index");
 
 		// explicit token read: not the registered account, so it must not raise the cloud-fetched (leaderboard) hook

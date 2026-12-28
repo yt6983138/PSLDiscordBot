@@ -32,7 +32,7 @@ public partial class AccountService
 		await using IDbContextTransaction transaction = await requester.Database.BeginTransactionAsync();
 
 		UserData? userData = await requester.GetUserDataDirectlyAsync(userId);
-		userData ??= new UserData(userId, null, false, tosAgreementLevel, false);
+		userData ??= new UserData(userId, null, tosAgreementLevel, false);
 		userData.IsLocal = true;
 		await requester.AddOrReplaceUserDataAsync(userData);
 
@@ -86,7 +86,8 @@ public partial class AccountService
 
 	/// <summary>
 	/// Activates an authenticated cloud binding. An existing row keeps its preferences, consent, and local collection;
-	/// only the token, region, and mode change. An absent row is registered from <paramref name="authenticated"/>.
+	/// only the token and mode change, and the legacy international flag is cleared. An absent row is registered from
+	/// <paramref name="authenticated"/>.
 	/// </summary>
 	public async Task ActivateCloudAsync(UserData authenticated)
 	{
@@ -100,8 +101,7 @@ public partial class AccountService
 		}
 		else
 		{
-			userData.Token = authenticated.Token;
-			userData.IsInternational = authenticated.IsInternational;
+			userData.BindChinaCloud(authenticated.Token);
 		}
 		userData.IsLocal = false;
 		await requester.AddOrReplaceUserDataAsync(userData);
