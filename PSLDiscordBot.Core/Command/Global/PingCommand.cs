@@ -9,8 +9,8 @@ public class PingCommand : CommandBase
 	private static readonly Dictionary<string, List<Uri>> _domainsToCheck = new()
 	{
 		{ "Discord", [new(DiscordConfig.CDNUrl), new(DiscordConfig.APIUrl), new(DiscordConfig.InviteUrl)] },
-		{ "TapTap Login Server", [new(TapTapHelper.ChinaApiHost), new(TapTapHelper.ChinaWebHost), new(TapTapHelper.ApiHost), new(TapTapHelper.WebHost)] },
-		{ "Phigros Save Server", [new(Save.CloudServerAddress), new(Save.InternationalCloudServerAddress)] },
+		{ "TapTap Login Server", [new(TapTapHelper.ChinaApiHost), new(TapTapHelper.ChinaWebHost)] },
+		{ "Phigros Save Server", [new(Save.CloudServerAddress)] },
 		{ "Dns and Github", [new("http://8.8.8.8/"), new("https://github.com")] }
 	};
 
