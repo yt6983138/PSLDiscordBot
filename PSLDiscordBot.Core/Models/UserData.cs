@@ -88,7 +88,10 @@ public class UserData
 		{
 			if (this.Token is null)
 				throw new InvalidOperationException("This user has no cloud binding.");
-			return field ??= new(this.Token, this.IsInternational);
+			// also applies in local mode, where the retained binding is still an international one
+			if (this.IsInternational)
+				throw new InvalidOperationException("The international cloud save service is discontinued.");
+			return field ??= new(this.Token, false);
 		}
 		private set;
 	}
