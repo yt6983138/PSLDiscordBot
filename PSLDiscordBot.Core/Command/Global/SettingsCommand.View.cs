@@ -44,7 +44,7 @@ public partial class SettingsCommand
 				return;
 			}
 
-			CompleteScore score = new(miscInfo.MemorableScore, this._phigrosService.ChartConstantMap, this._phigrosService.NameMap);
+			CompleteScore score = new(miscInfo.MemorableScore, this._phigrosService.ChartConstantMap[new(miscInfo.MemorableScore.Id, miscInfo.MemorableScore.Difficulty)], this._phigrosService.NameMap.GetValueOrDefault(miscInfo.MemorableScore.Id, miscInfo.MemorableScore.Id));
 			await arg.QuickReplyWithAttachments([PSLUtils.ToAttachment(
 					ScoresFormatterUtils.ScoresFormatter(arg, [score], 0, this._phigrosService.NonMultiLanguageInfos, 1, data, this._localization, false, false),
 					"Score.txt")],

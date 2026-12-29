@@ -81,7 +81,7 @@ public class UserData
 			// also applies in local mode, where the retained binding is still an international one
 			if (this.IsInternational)
 				throw new InvalidOperationException("The international cloud save service is discontinued.");
-			return field ??= new(this.Token, false);
+			return field ??= new(this.Token);
 		}
 		private set;
 	}

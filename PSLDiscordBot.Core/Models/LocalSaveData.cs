@@ -30,14 +30,14 @@ public sealed class LocalSaveData : ISave, ISaveContext, IPhigrosCustomSerializa
 
 	/// <summary>
 	/// Player metadata carried inside the native payload. 
-	/// Note: the dates are bound to the sql row, <see cref="CreationTimeUTC"/> and <see cref="ModificationTimeUTC"/>
+	/// Note: the dates are bound to the sql row, <see cref="CreationTimeUtc"/> and <see cref="ModificationTimeUtc"/>
 	/// </summary>
 	public PlayerInfo PlayerInfo { get; set; } = new();
 
 	/// <inheritdoc/>
-	public DateTime CreationTimeUTC { get => this.PlayerInfo.CreationTime; private set => this.PlayerInfo.CreationTime = value; }
+	public DateTime CreationTimeUtc { get => this.PlayerInfo.CreationTime; private set => this.PlayerInfo.CreationTime = value; }
 	/// <inheritdoc/>
-	public DateTime ModificationTimeUTC { get => this.PlayerInfo.ModificationTime; private set => this.PlayerInfo.ModificationTime = value; }
+	public DateTime ModificationTimeUtc { get => this.PlayerInfo.ModificationTime; private set => this.PlayerInfo.ModificationTime = value; }
 
 	#region ISave
 	/// <inheritdoc/>
@@ -198,11 +198,11 @@ public sealed class LocalSaveData : ISave, ISaveContext, IPhigrosCustomSerializa
 		byte[] bytes = this.SerializeToBytes(out byte version);
 
 		DateTime now = DateTime.UtcNow;
-		DateTime creationTimeUtc = this.CreationTimeUTC == default ? now : this.CreationTimeUTC;
+		DateTime creationTimeUtc = this.CreationTimeUtc == default ? now : this.CreationTimeUtc;
 		LocalSaveEntity persisted = await this._store.UpsertAsync(new(this._userId, version, bytes, creationTimeUtc, now));
 
-		this.CreationTimeUTC = persisted.CreatedAtUtc;
-		this.ModificationTimeUTC = persisted.ModifiedAtUtc;
+		this.CreationTimeUtc = persisted.CreatedAtUtc;
+		this.ModificationTimeUtc = persisted.ModifiedAtUtc;
 	}
 
 	/// <summary>
@@ -212,8 +212,8 @@ public sealed class LocalSaveData : ISave, ISaveContext, IPhigrosCustomSerializa
 	{
 		this._store = store;
 		this._userId = userId;
-		this.CreationTimeUTC = creationTimeUtc;
-		this.ModificationTimeUTC = modificationTimeUtc;
+		this.CreationTimeUtc = creationTimeUtc;
+		this.ModificationTimeUtc = modificationTimeUtc;
 	}
 
 	/// <summary>

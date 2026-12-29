@@ -9,7 +9,7 @@ public partial class AccountCommand : CommandBase
 	{
 		public QRCodeDataModel(CompleteQRCodeData code)
 		{
-			this.DeviceID = code.DeviceID;
+			this.DeviceId = code.DeviceId;
 			this.DeviceCode = code.DeviceCode;
 			this.ExpiresInSeconds = code.ExpiresInSeconds;
 			this.Url = code.Url;
@@ -112,11 +112,11 @@ public partial class AccountCommand : CommandBase
 		const int Delay = 3000;
 		while (DateTime.Now < whenToStop)
 		{
-			TapTapTokenData? result = await TapTapHelper.CheckQRCodeResult(data, useChinaEndpoint: true);
+			TapTapTokenData? result = await TapTapHelper.CheckQRCodeResultAsync(data);
 			if (result is not null)
 			{
-				TapTapProfileData profile = await TapTapHelper.GetProfile(result.Data, useChinaEndpoint: true);
-				string token = await LCHelper.LoginAndGetToken(new(profile.Data, result.Data), useChinaEndpoint: true);
+				TapTapProfileData profile = await TapTapHelper.GetProfileAsync(result.Data);
+				string token = await LCHelper.LoginAndGetTokenAsync(new(profile.Data, result.Data));
 				return token;
 			}
 			await Task.Delay(Delay);

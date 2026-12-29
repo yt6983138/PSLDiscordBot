@@ -38,7 +38,7 @@ public partial class AccountCommand
 
 		public override async Task Callback(SocketSlashCommand arg, SocketSlashCommandDataOption option, UserData? data)
 		{
-			CompleteQRCodeData qrCode = await TapTapHelper.RequestLoginQrCode(useChinaEndpoint: true);
+			CompleteQRCodeData qrCode = await TapTapHelper.RequestLoginQRCodeAsync();
 			DateTime stopAt = DateTime.Now + new TimeSpan(0, 0, qrCode.ExpiresInSeconds - 15);
 			await arg.QuickReply(this._localization[PSLAccountCommandKey.AccountRegisterQrCodeBegin], new QRCodeDataModel(qrCode));
 			string? token = await ListenQrCodeChange(qrCode, stopAt);

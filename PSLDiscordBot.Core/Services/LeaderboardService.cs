@@ -115,7 +115,7 @@ public class LeaderboardService
 		if (account.HasFlag(AccountMode.Local))
 			save = await this._localSaveService.LoadAsync(userId);
 		else if (!string.IsNullOrEmpty(token) && !account.HasFlag(AccountMode.International)) // has a token + !local, must be cloud
-			save = new Save(token, false);
+			save = new Save(token);
 		else return null;
 
 		return await this.TryAnalyzeUser(save, userId, account, discordUser, ct);
