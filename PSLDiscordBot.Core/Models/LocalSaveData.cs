@@ -49,15 +49,11 @@ public sealed class LocalSaveData : ISave, ISaveContext, IPhigrosCustomSerializa
 	/// <summary>
 	/// A local collection has exactly one save, so only index 0 is valid and it returns this instance.
 	/// </summary>
-	/// <remarks>
-	/// The library's <see cref="MaxValueArgumentOutOfRangeException"/> has no public constructor, so a plain
-	/// <see cref="ArgumentOutOfRangeException"/> is thrown. The save adapters never pass a local user a non-zero index here.
-	/// </remarks>
-	/// <exception cref="ArgumentOutOfRangeException">The index is not 0.</exception>
+	/// <exception cref="MaxValueArgumentOutOfRangeException">The index is not 0.</exception>
 	Task<ISaveContext> ISave.GetSaveContextAsync(int index, CancellationToken ct)
 	{
 		if (index != 0)
-			throw new ArgumentOutOfRangeException(nameof(index), index, "A local save collection only has index 0.");
+			throw new MaxValueArgumentOutOfRangeException(nameof(index), index, 1, "A local save collection only has index 0.");
 
 		return Task.FromResult<ISaveContext>(this);
 	}

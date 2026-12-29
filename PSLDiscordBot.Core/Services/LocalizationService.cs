@@ -378,6 +378,7 @@ public class LocalizationService : FileManagementServiceBase<LocalizationManager
 				"after you do it this message should show that you logged in successfully. " +
 				"[Qr code for convenience](https://api.qrserver.com/v1/create-qr-code/?size=150x150&data={EncodedUrl})"),
 			[AccountRegisterQrCodeTimedOut] = LocalizedString.CreateDefault("The login has been canceled due to timeout."),
+			[AccountRegisterQrCodeDenied] = LocalizedString.CreateDefault("The login was denied."),
 			[AccountRegisterTokenInvalid] = LocalizedString.CreateDefault("Invalid token!"),
 			[AccountRegisterCloudSuccess] = LocalizedString.CreateDefault("Registered successfully, all commands are now accessible!"),
 			[AccountRegisterCloudOverwritten] = LocalizedString.CreateDefault("You have already registered, but still linked successfully!"),

@@ -41,7 +41,16 @@ public partial class AccountCommand
 			CompleteQRCodeData qrCode = await TapTapHelper.RequestLoginQRCodeAsync();
 			DateTime stopAt = DateTime.Now + new TimeSpan(0, 0, qrCode.ExpiresInSeconds - 15);
 			await arg.QuickReply(this._localization[PSLAccountCommandKey.AccountRegisterQrCodeBegin], new QRCodeDataModel(qrCode));
-			string? token = await ListenQrCodeChange(qrCode, stopAt);
+			string? token;
+			try
+			{
+				token = await ListenQrCodeChange(qrCode, stopAt);
+			}
+			catch (RequestException ex) when (ex.Failing == RequestException.FailingType.Denied)
+			{
+				await arg.QuickReply(this._localization[PSLAccountCommandKey.AccountRegisterQrCodeDenied]);
+				return;
+			}
 
 			if (token is null)
 			{
