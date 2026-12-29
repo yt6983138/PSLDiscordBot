@@ -30,14 +30,14 @@ public sealed class LocalSaveData : ISave, ISaveContext, IPhigrosCustomSerializa
 
 	/// <summary>
 	/// Player metadata carried inside the native payload. 
-	/// Note: the dates are bound to the sql row, <see cref="CreationTimeUTC"/> and <see cref="ModificationTimeUTC"/>
+	/// Note: the dates are bound to the sql row, <see cref="CreationTimeUtc"/> and <see cref="ModificationTimeUtc"/>
 	/// </summary>
 	public PlayerInfo PlayerInfo { get; set; } = new();
 
 	/// <inheritdoc/>
-	public DateTime CreationTimeUTC { get => this.PlayerInfo.CreationTime; private set => this.PlayerInfo.CreationTime = value; }
+	public DateTime CreationTimeUtc { get => this.PlayerInfo.CreationTime; private set => this.PlayerInfo.CreationTime = value; }
 	/// <inheritdoc/>
-	public DateTime ModificationTimeUTC { get => this.PlayerInfo.ModificationTime; private set => this.PlayerInfo.ModificationTime = value; }
+	public DateTime ModificationTimeUtc { get => this.PlayerInfo.ModificationTime; private set => this.PlayerInfo.ModificationTime = value; }
 
 	#region ISave
 	/// <inheritdoc/>
@@ -49,15 +49,11 @@ public sealed class LocalSaveData : ISave, ISaveContext, IPhigrosCustomSerializa
 	/// <summary>
 	/// A local collection has exactly one save, so only index 0 is valid and it returns this instance.
 	/// </summary>
-	/// <remarks>
-	/// The library's <see cref="MaxValueArgumentOutOfRangeException"/> has no public constructor, so a plain
-	/// <see cref="ArgumentOutOfRangeException"/> is thrown. The save adapters never pass a local user a non-zero index here.
-	/// </remarks>
-	/// <exception cref="ArgumentOutOfRangeException">The index is not 0.</exception>
+	/// <exception cref="MaxValueArgumentOutOfRangeException">The index is not 0.</exception>
 	Task<ISaveContext> ISave.GetSaveContextAsync(int index, CancellationToken ct)
 	{
 		if (index != 0)
-			throw new ArgumentOutOfRangeException(nameof(index), index, "A local save collection only has index 0.");
+			throw new MaxValueArgumentOutOfRangeException(nameof(index), index, 1, "A local save collection only has index 0.");
 
 		return Task.FromResult<ISaveContext>(this);
 	}
@@ -198,11 +194,11 @@ public sealed class LocalSaveData : ISave, ISaveContext, IPhigrosCustomSerializa
 		byte[] bytes = this.SerializeToBytes(out byte version);
 
 		DateTime now = DateTime.UtcNow;
-		DateTime creationTimeUtc = this.CreationTimeUTC == default ? now : this.CreationTimeUTC;
+		DateTime creationTimeUtc = this.CreationTimeUtc == default ? now : this.CreationTimeUtc;
 		LocalSaveEntity persisted = await this._store.UpsertAsync(new(this._userId, version, bytes, creationTimeUtc, now));
 
-		this.CreationTimeUTC = persisted.CreatedAtUtc;
-		this.ModificationTimeUTC = persisted.ModifiedAtUtc;
+		this.CreationTimeUtc = persisted.CreatedAtUtc;
+		this.ModificationTimeUtc = persisted.ModifiedAtUtc;
 	}
 
 	/// <summary>
@@ -212,8 +208,8 @@ public sealed class LocalSaveData : ISave, ISaveContext, IPhigrosCustomSerializa
 	{
 		this._store = store;
 		this._userId = userId;
-		this.CreationTimeUTC = creationTimeUtc;
-		this.ModificationTimeUTC = modificationTimeUtc;
+		this.CreationTimeUtc = creationTimeUtc;
+		this.ModificationTimeUtc = modificationTimeUtc;
 	}
 
 	/// <summary>

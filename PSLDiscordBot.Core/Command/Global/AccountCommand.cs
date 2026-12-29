@@ -7,33 +7,16 @@ public partial class AccountCommand : CommandBase
 {
 	public class QRCodeDataModel : CompleteQRCodeData
 	{
-		public QRCodeDataModel(CompleteQRCodeData code, bool isInternational)
+		public QRCodeDataModel(CompleteQRCodeData code)
 		{
-			this.DeviceID = code.DeviceID;
+			this.DeviceId = code.DeviceId;
 			this.DeviceCode = code.DeviceCode;
 			this.ExpiresInSeconds = code.ExpiresInSeconds;
 			this.Url = code.Url;
 			this.Interval = code.Interval;
-			this.IsInternational = isInternational;
 		}
 
 		public string EncodedUrl => Uri.EscapeDataString(this.Url);
-		public bool IsInternational { get; set; }
-	}
-	public class CallbackLoginModel : CallbackLoginData
-	{
-		public CallbackLoginModel(CallbackLoginData data, bool isInternational)
-		{
-			this.CodeVerifier = data.CodeVerifier;
-			this.RedirectUrl = data.RedirectUrl;
-			this.State = data.State;
-			this.CodeChallenge = data.CodeChallenge;
-			this.Scope = data.Scope;
-			this.BeginUrl = data.BeginUrl;
-			this.IsInternational = isInternational;
-		}
-		public bool IsInternational { get; set; }
-		public string EncodedBeginUrl => Uri.EscapeDataString(this.BeginUrl);
 	}
 
 	public record AccountStatusModel(bool IsLocal, bool HasCloudBinding, bool IsInternational, string? Token, bool HasLocalCollection);
@@ -124,17 +107,16 @@ public partial class AccountCommand : CommandBase
 
 	public static async Task<string?> ListenQrCodeChange(
 		CompleteQRCodeData data,
-		bool chinaMode,
 		DateTime whenToStop)
 	{
 		const int Delay = 3000;
 		while (DateTime.Now < whenToStop)
 		{
-			TapTapTokenData? result = await TapTapHelper.CheckQRCodeResult(data, useChinaEndpoint: chinaMode);
+			TapTapTokenData? result = await TapTapHelper.CheckQRCodeResultAsync(data);
 			if (result is not null)
 			{
-				TapTapProfileData profile = await TapTapHelper.GetProfile(result.Data, useChinaEndpoint: chinaMode);
-				string token = await LCHelper.LoginAndGetToken(new(profile.Data, result.Data), chinaMode);
+				TapTapProfileData profile = await TapTapHelper.GetProfileAsync(result.Data);
+				string token = await LCHelper.LoginAndGetTokenAsync(new(profile.Data, result.Data));
 				return token;
 			}
 			await Task.Delay(Delay);

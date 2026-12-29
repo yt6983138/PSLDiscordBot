@@ -33,6 +33,7 @@ public static partial class PSLAccountCommandKey
 
 	public static partial string AccountRegisterQrCodeBegin { get; }
 	public static partial string AccountRegisterQrCodeTimedOut { get; }
+	public static partial string AccountRegisterQrCodeDenied { get; }
 	public static partial string AccountRegisterTokenInvalid { get; }
 	public static partial string AccountRegisterCloudSuccess { get; }
 	public static partial string AccountRegisterCloudOverwritten { get; }

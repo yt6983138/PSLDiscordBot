@@ -1,7 +1,7 @@
 [![Translation status](https://hosted.weblate.org/widget/psldiscordbot/svg-badge.svg)](https://hosted.weblate.org/engage/psldiscordbot/)
 
 # Introduction
-> Note: This bot requires cloud save in order to function. Both international and China accounts are supported.
+> Note: This bot works with TapTap China cloud saves and with local score collections. The international cloud save service has been discontinued.
 
 This is **P**higros **S**core **L**ookup Discord bot (we call it PSLDiscordBot), it is a utility Discord bot featuring nice score image generation for Phigros players and multiple Phigros related utilities.
 

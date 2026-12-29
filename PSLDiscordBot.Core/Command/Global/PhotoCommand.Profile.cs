@@ -33,7 +33,11 @@ public partial class PhotoCommand
 				outerUserInfo,
 				extraArguments: new
 				{
-					MemorablePerformance = miscInfo?.MemorableScore is null ? (CompleteScore?)null : new CompleteScore(miscInfo.MemorableScore, this._phigrosService.ChartConstantMap, this._phigrosService.NameMap),
+					MemorablePerformance = miscInfo?.MemorableScore is null ? null : new CompleteScore(
+						miscInfo.MemorableScore,
+						this._phigrosService.ChartConstantMap[
+							new(miscInfo.MemorableScore.Id, miscInfo.MemorableScore.Difficulty)],
+						this._phigrosService.NameMap.GetValueOrDefault(miscInfo.MemorableScore.Id, miscInfo.MemorableScore.Id)),
 					Thoughts = miscInfo?.MemorableScoreThoughts,
 					GeneratingForOther = request.ForOther,
 				});

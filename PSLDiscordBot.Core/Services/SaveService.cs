@@ -41,7 +41,7 @@ public partial class SaveService
 
 	/// <summary>
 	/// Returns the active source and throws on failure. With <paramref name="requireCurrent"/> false, an absent local row
-	/// may use the retained cloud binding; present or failing sources never fall back.
+	/// may use the retained cloud binding, unless that binding is international; present or failing sources never fall back.
 	/// </summary>
 	public async Task<(ISaveContext, ISave)> GetSaveAsync(UserData userData, int index = 0, bool requireCurrent = true)
 	{
@@ -57,7 +57,7 @@ public partial class SaveService
 
 		if (local is not null)
 			return (local, local);
-		if (requireCurrent || !userData.HasCloudBinding)
+		if (requireCurrent || !userData.HasCloudBinding || userData.IsInternational)
 			throw new SaveSourceUnavailableException(SaveSourceUnavailableReason.LocalSaveMissing);
 
 		return (await this._cloudSaveService.GetAsync(userData.SaveCache, index), userData.SaveCache);

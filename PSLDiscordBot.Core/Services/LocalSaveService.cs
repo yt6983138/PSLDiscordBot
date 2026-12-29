@@ -81,7 +81,7 @@ public sealed class LocalSaveService
 		if (SerializeLocalSave(current).SequenceEqual(SerializeLocalSave(prepared.Snapshot)))
 			return false;
 
-		prepared.Snapshot.Bind(this, prepared.UserId, current.CreationTimeUTC, current.ModificationTimeUTC);
+		prepared.Snapshot.Bind(this, prepared.UserId, current.CreationTimeUtc, current.ModificationTimeUtc);
 		await prepared.Snapshot.SaveAsync();
 		return true;
 	}

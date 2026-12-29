@@ -146,8 +146,8 @@ public partial class ImageGenerator
 			ExtraArguments = extraArguments!,
 			GameSettings = settings,
 
-			SaveCreationDate = context.CreationTimeUTC,
-			SaveModificationDate = context.ModificationTimeUTC,
+			SaveCreationDate = context.CreationTimeUtc,
+			SaveModificationDate = context.ModificationTimeUtc,
 		};
 #pragma warning restore IDE0008 // Use explicit type
 		foreach (ScoreStatus status in Enum.GetValues<ScoreStatus>())

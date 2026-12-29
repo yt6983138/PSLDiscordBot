@@ -38,10 +38,19 @@ public partial class AccountCommand
 
 		public override async Task Callback(SocketSlashCommand arg, SocketSlashCommandDataOption option, UserData? data)
 		{
-			CompleteQRCodeData qrCode = await TapTapHelper.RequestLoginQrCode(useChinaEndpoint: true);
+			CompleteQRCodeData qrCode = await TapTapHelper.RequestLoginQRCodeAsync();
 			DateTime stopAt = DateTime.Now + new TimeSpan(0, 0, qrCode.ExpiresInSeconds - 15);
-			await arg.QuickReply(this._localization[PSLAccountCommandKey.AccountRegisterQrCodeBegin], new QRCodeDataModel(qrCode, false));
-			string? token = await ListenQrCodeChange(qrCode, true, stopAt);
+			await arg.QuickReply(this._localization[PSLAccountCommandKey.AccountRegisterQrCodeBegin], new QRCodeDataModel(qrCode));
+			string? token;
+			try
+			{
+				token = await ListenQrCodeChange(qrCode, stopAt);
+			}
+			catch (RequestException ex) when (ex.Failing == RequestException.FailingType.Denied)
+			{
+				await arg.QuickReply(this._localization[PSLAccountCommandKey.AccountRegisterQrCodeDenied]);
+				return;
+			}
 
 			if (token is null)
 			{
@@ -49,7 +58,7 @@ public partial class AccountCommand
 				return;
 			}
 
-			UserData userData = new(arg.User.Id, token, false, this._config.Value.CurrentTOSAgreementLevel, false);
+			UserData userData = new(arg.User.Id, token, this._config.Value.CurrentTOSAgreementLevel, false);
 			_ = await userData.SaveCache.GetPlayerInfoAsync();
 			await this._root.ActivateCloudAndReplyAsync(arg, data, userData);
 		}
@@ -89,7 +98,6 @@ public partial class AccountCommand
 			UserData tmp = new(
 				arg.User.Id,
 				token,
-				false,
 				this._config.Value.CurrentTOSAgreementLevel,
 				false);
 

@@ -164,8 +164,8 @@ public partial class LocalImportService
 
 			try
 			{
-				string n = LocalSave.DecryptLocalSaveStringNew(System.Net.WebUtility.UrlDecode(name)!);
-				string v = LocalSave.DecryptLocalSaveStringNew(System.Net.WebUtility.UrlDecode(value));
+				string n = LocalSaveHelper.DecryptLocalSaveStringNew(System.Net.WebUtility.UrlDecode(name)!);
+				string v = LocalSaveHelper.DecryptLocalSaveStringNew(System.Net.WebUtility.UrlDecode(value));
 				name = n;
 				value = v;
 			}
